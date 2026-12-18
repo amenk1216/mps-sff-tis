@@ -970,11 +970,13 @@ var App={
     if(p)p.catch(showError);
   },
   simulationSeed:function(){
-    if(!confirm('Isi data simulasi project SFF di 29 STO? Data progres/BOQ/material saat ini akan ditimpa data contoh bertanda [SIMULASI].'))return;
+    if(!state._simSeedArm){state._simSeedArm=true;toast('Klik sekali lagi tombol Isi simulasi untuk memastikan. Data contoh bertanda [SIMULASI].');return;}
+    state._simSeedArm=false;
     api('simulationSeed').then(function(){toast('Simulasi project SFF terisi.');App.go('dashboard');}).catch(function(e){toast(e.message);});
   },
   simulationClear:function(){
-    if(!confirm('Kosongkan data simulasi? Progres, BOQ, material, tim, target, snapshot, catatan, dan timeplan simulasi dihapus. Site dan akun tetap.'))return;
+    if(!state._simClearArm){state._simClearArm=true;toast('Klik sekali lagi tombol Kosongkan untuk memastikan. Site dan akun tetap.');return;}
+    state._simClearArm=false;
     api('simulationClear').then(function(){toast('Data simulasi dikosongkan.');App.go('dashboard');}).catch(function(e){toast(e.message);});
   },
   logout:function(){
