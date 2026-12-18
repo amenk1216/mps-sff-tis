@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MPS SFF-TIS — Manajemen Proyek CCTV &amp; ACS</title>
+<title>MPS SFF-TIS — Manajemen Proyek SFF TIS</title>
 <style>
 :root{--bg:#eef2f5;--card:#fff;--ink:#17242e;--muted:#5d6d7a;--line:#d7e0e7;
 --brand:#0b5563;--brand2:#0e7490;--accent:#d97706;--ok:#15803d;--bad:#b91c1c;--warn:#b45309;
@@ -132,7 +132,7 @@ function teamOptions(selected){
 function renderAuth(error){
   var needsSetup = state.boot && state.boot.needsSetup;
   var h = '<div class="auth-wrap"><div class="logo"><h1>MPS SFF-TIS</h1>'+
-    '<div class="muted">Manajemen proyek CCTV &amp; ACS</div></div><div class="card">';
+    '<div class="muted">Manajemen Proyek SFF TIS</div></div><div class="card">';
   if(error) h += '<div class="err">'+esc(error)+'</div>';
   if(needsSetup){
     h += '<h2>Buat akun Administrator pertama</h2>'+
@@ -185,7 +185,7 @@ function renderShell(content){
     ['timeplan','Timeplan'],['masterdata','Masterdata']];
   if(state.presentation) tabs=[['dashboard','Dashboard']];
   var h='<header class="top"><div><h1>MPS SFF-TIS</h1>'+
-    '<div class="sub">Manajemen proyek CCTV &amp; ACS — Tahap 1</div></div><div class="userbox">';
+    '<div class="sub">Manajemen Proyek SFF TIS — Tahap 1</div></div><div class="userbox">';
   if(state.presentation){
     h+='<span class="badge amber">Mode presentasi (read-only)</span>'+
        '<button class="btn secondary small" onclick="App.logout()">Keluar</button>';
