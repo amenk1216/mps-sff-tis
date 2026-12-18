@@ -937,7 +937,7 @@ actions.simulationSeed = async (ctx) => {
   for (const name of teamNames) {
     const ex = await q('SELECT id FROM teams WHERE name=$1', [name]);
     if (ex.rows.length) { teamIds.push(ex.rows[0].id); continue; }
-    const r = await q(`INSERT INTO teams (name, leader, members, contact) VALUES ($1,'Ketua tim simulasi','Anggota simulasi','') RETURNING id`, [name]);
+    const r = await q(`INSERT INTO teams (name, leader, phone, notes) VALUES ($1,'Ketua tim simulasi','','Anggota simulasi') RETURNING id`, [name]);
     teamIds.push(r.rows[0].id);
   }
   const teamFor = (region) => region === 'JAKARTA' ? teamIds[0]
