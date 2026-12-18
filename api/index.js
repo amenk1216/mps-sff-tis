@@ -908,11 +908,14 @@ actions.generateDataList = async (ctx) => {
       s.prog_persiapan, s.prog_instalasi, s.prog_pengujian, s.prog_dokumentasi,
       weightedProgress(s, weights),
       m ? m.name : '', m ? m.category : '', m ? m.qty_planned : '', m ? m.qty_installed : '', m ? m.status : '',
+      m && m.category === 'CCTV' ? m.name : '', m && m.category === 'ACS' ? m.name : '',
+      '', '', m ? m.notes : '',
     ]));
   });
   const csv = toCsv(['no', 'site', 'region', 'treg', 'alamat', 'boq_indoor', 'boq_outdoor', 'boq_acs',
     'persiapan_%', 'instalasi_%', 'pengujian_%', 'dokumentasi_%', 'progres_berbobot_%',
-    'material', 'kategori_material', 'qty_rencana', 'qty_terpasang', 'status_material'], rows);
+    'material', 'kategori_material', 'qty_rencana', 'qty_terpasang', 'status_material',
+    'perangkat_cctv', 'perangkat_acs', 'ip_address', 'lokasi_pasang', 'catatan'], rows);
   const anchor = sites[0];
   const date = new Date().toISOString().slice(0, 10);
   const fileName = sites.length === 1
@@ -921,6 +924,89 @@ actions.generateDataList = async (ctx) => {
   const doc = await saveDocument(user, anchor, 'E', fileName, 'text/csv',
     Buffer.from(csv, 'utf8').toString('base64'));
   return { document: doc, rows: rows.length };
+};
+
+
+/* ---- simulasi project SFF (data contoh, bisa dikosongkan lagi) ---- */
+actions.simulationSeed = async (ctx) => {
+  const user = requireRole(ctx.auth, ['Admin']);
+  const sites = await listSites();
+  const teamNames = ['[SIMULASI] Tim SFF Jakarta', '[SIMULASI] Tim SFF Jawa',
+    '[SIMULASI] Tim SFF Sumatera', '[SIMULASI] Tim SFF Kalimantan-Sulawesi-Nusra'];
+  const teamIds = [];
+  for (const name of teamNames) {
+    const ex = await q('SELECT id FROM teams WHERE name=$1', [name]);
+    if (ex.rows.length) { teamIds.push(ex.rows[0].id); continue; }
+    const r = await q(`INSERT INTO teams (name, leader, members, contact) VALUES ($1,'Ketua tim simulasi','Anggota simulasi','') RETURNING id`, [name]);
+    teamIds.push(r.rows[0].id);
+  }
+  const teamFor = (region) => region === 'JAKARTA' ? teamIds[0]
+    : ['JAWA BARAT','JAWA TENGAH','JAWA TIMUR'].includes(region) ? teamIds[1]
+    : region === 'SUMATERA' ? teamIds[2] : teamIds[3];
+  const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
+  for (const site of sites) {
+    const base = 92 - site.sort * 2.4 + (site.sort % 5) * 3;
+    const persiapan = clamp(base + 18), instalasi = clamp(base), pengujian = clamp(base - 22), dokumentasi = clamp(base - 38);
+    const indoor = 6 + (site.sort % 7), outdoor = 2 + (site.sort % 4), acs = 1 + (site.sort % 3);
+    await q(`UPDATE sites SET team_id=$2, boq_indoor=$3, boq_outdoor=$4, boq_acs=$5,
+      prog_persiapan=$6, prog_instalasi=$7, prog_pengujian=$8, prog_dokumentasi=$9, updated_at=now() WHERE id=$1`,
+      [site.id, teamFor(site.region), indoor, outdoor, acs, persiapan, instalasi, pengujian, dokumentasi]);
+    await q(`DELETE FROM materials WHERE site_id=$1 AND notes LIKE '[SIMULASI]%'`, [site.id]);
+    const mats = [
+      ['Panel kontrol SFF', 1, instalasi > 30 ? 1 : 0, instalasi > 70 ? 'Teruji' : instalasi > 30 ? 'Terpasang' : 'Tiba di site'],
+      ['Detektor asap', indoor + outdoor, Math.round((indoor + outdoor) * instalasi / 100), instalasi > 70 ? 'Terpasang' : 'Dalam pengiriman'],
+      ['Tabung gas inert', acs + 1, Math.round((acs + 1) * instalasi / 100), instalasi > 50 ? 'Tiba di site' : 'Belum datang'],
+      ['Nozzle dan pipa distribusi', indoor, Math.round(indoor * instalasi / 100), instalasi > 70 ? 'Terpasang' : 'Dalam pengiriman'],
+    ];
+    for (const m of mats) {
+      await q(`INSERT INTO materials (site_id,name,category,qty_planned,qty_installed,status,notes,updated_by)
+        VALUES ($1,$2,'Lainnya',$3,$4,$5,'[SIMULASI] Data contoh project SFF',$6)`,
+        [site.id, m[0], m[1], m[2], m[3], user.username]);
+    }
+    await q(`DELETE FROM tasks WHERE site_id=$1 AND title LIKE '[SIMULASI]%'`, [site.id]);
+    const start = new Date(Date.UTC(2026, 10, 2 + (site.sort % 20)));
+    const end = new Date(start.getTime() + 45 * 864e5);
+    const iso = (d) => d.toISOString().slice(0, 10);
+    await q(`INSERT INTO tasks (site_id,team_id,title,phase,planned_start,planned_end,actual_start,progress,notes)
+      VALUES ($1,$2,$3,'Instalasi',$4,$5,$4,$6,'[SIMULASI] Jadwal contoh instalasi SFF')`,
+      [site.id, teamFor(site.region), '[SIMULASI] Instalasi SFF ' + site.name, iso(start), iso(end), instalasi]);
+  }
+  await q(`DELETE FROM weekly_targets WHERE week_label LIKE '[SIMULASI]%'`);
+  await q(`DELETE FROM snapshots WHERE week_label LIKE '[SIMULASI]%'`);
+  await q(`DELETE FROM weekly_notes WHERE week_label LIKE '[SIMULASI]%'`);
+  const targets = [5, 15, 28, 42, 57, 72, 86, 100];
+  for (let i = 0; i < targets.length; i++) {
+    const d = new Date(Date.UTC(2026, 10, 9 + i * 7));
+    await q(`INSERT INTO weekly_targets (week_label,week_date,target_percent,notes) VALUES ($1,$2,$3,'[SIMULASI]')`,
+      ['[SIMULASI] Minggu ' + (i + 1), d.toISOString().slice(0, 10), targets[i]]);
+    if (i < 6) {
+      await q(`INSERT INTO snapshots (week_label,week_date,planned_percent,actual_percent,notes,created_by)
+        VALUES ($1,$2,$3,$4,'[SIMULASI] Snapshot contoh',$5)`,
+        ['[SIMULASI] Minggu ' + (i + 1), d.toISOString().slice(0, 10), targets[i], Math.max(0, targets[i] - 4 + i), user.username]);
+    }
+  }
+  for (const note of ['[SIMULASI] Material panel dan detektor mulai tiba di site Jakarta dan Jawa.',
+    '[SIMULASI] Pengujian di site awal berjalan, dokumentasi menyusul.',
+    '[SIMULASI] Kendala contoh: penjadwalan akses ruang perangkat di beberapa STO.']) {
+    await q(`INSERT INTO weekly_notes (week_label,content,created_by) VALUES ('[SIMULASI] Catatan mingguan',$1,$2)`, [note, user.username]);
+  }
+  await q(`INSERT INTO settings (key,value) VALUES ('simulation','true'::jsonb)
+    ON CONFLICT (key) DO UPDATE SET value='true'::jsonb`);
+  return { ok: true, sites: sites.length };
+};
+actions.simulationClear = async (ctx) => {
+  requireRole(ctx.auth, ['Admin']);
+  await q(`DELETE FROM materials WHERE notes LIKE '[SIMULASI]%'`);
+  await q(`DELETE FROM tasks WHERE title LIKE '[SIMULASI]%' OR notes LIKE '[SIMULASI]%'`);
+  await q(`DELETE FROM weekly_targets WHERE week_label LIKE '[SIMULASI]%'`);
+  await q(`DELETE FROM snapshots WHERE week_label LIKE '[SIMULASI]%'`);
+  await q(`DELETE FROM weekly_notes WHERE week_label LIKE '[SIMULASI]%' OR content LIKE '[SIMULASI]%'`);
+  await q(`DELETE FROM teams WHERE name LIKE '[SIMULASI]%'`);
+  await q(`UPDATE sites SET team_id=NULL, boq_indoor=0, boq_outdoor=0, boq_acs=0,
+    prog_persiapan=0, prog_instalasi=0, prog_pengujian=0, prog_dokumentasi=0, updated_at=now()`);
+  await q(`INSERT INTO settings (key,value) VALUES ('simulation','false'::jsonb)
+    ON CONFLICT (key) DO UPDATE SET value='false'::jsonb`);
+  return { ok: true };
 };
 
 /* ---- monitoring: progres, material, matriks ---- */

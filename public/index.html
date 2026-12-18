@@ -484,6 +484,23 @@ function renderMonitoring(data){
   } else h+='<p class="muted">Belum ada material untuk site ini.</p>';
   h+='</div>';
 
+  // Matriks material semua site
+  h+='<div class="card"><h2>Matriks material semua site</h2>'+
+    '<p class="muted">Rencana / terpasang per kategori material. Angka 0/0 berarti belum ada material kategori itu di site tersebut.</p>'+
+    '<div class="table-wrap"><table class="matrix"><tr><th style="text-align:left">Site</th><th>CCTV</th><th>ACS</th><th>Lainnya</th><th>Total terpasang</th></tr>';
+  sites.forEach(function(s2){
+    var cats=['CCTV','ACS','Lainnya'],totP=0,totI=0;
+    var cells=cats.map(function(c){
+      var plan=0,inst=0;
+      (data.allMaterials||[]).forEach(function(m){if(m.site_id===s2.id&&m.category===c){plan+=m.qty_planned;inst+=m.qty_installed;}});
+      totP+=plan;totI+=inst;
+      return '<td class="'+(plan?'filled':'empty')+'">'+inst+' / '+plan+'</td>';
+    }).join('');
+    h+='<tr><td style="text-align:left"><strong>'+s2.sort+'. '+esc(s2.name)+'</strong><br><span class="muted">'+esc(s2.region)+'</span></td>'+cells+
+      '<td><strong>'+totI+' / '+totP+'</strong></td></tr>';
+  });
+  h+='</table></div></div>';
+
   // Matriks dokumen
   h+='<div class="card"><h2>Matriks dokumen site × kategori A–I</h2>'+
     '<p class="muted">Angka = jumlah berkas. “—” berarti belum ada berkas.</p>'+
@@ -557,7 +574,7 @@ function renderDokumen(data){
       '<div class="wide"><label>Catatan (opsional)</label><textarea name="notes" rows="2"></textarea></div></div>'+
       '<button class="btn small">Buat &amp; simpan ke Drive (D)</button></form></div>'+
       '<div class="card"><h2>Generator Data List CSV</h2>'+
-      '<p class="muted">Membuat CSV berisi site, BOQ, progres, dan material, lalu menyimpannya ke Drive kategori E — Data List.</p>'+
+      '<p class="muted">Membuat CSV Data List berisi site, BOQ, progres, material, perangkat CCTV, perangkat ACS, kolom IP address dan lokasi pasang, lalu menyimpannya ke Drive kategori E — Data List.</p>'+
       '<form id="dl-form"><div class="form-grid"><div><label>Site</label><select name="siteId">'+
       siteOptions('',true)+'</select></div></div>'+
       '<button class="btn small">Buat &amp; simpan ke Drive (E)</button></form></div></div>';
@@ -717,6 +734,12 @@ function renderTimeplan(data){
 /* ================= masterdata ================= */
 function renderMasterdata(data){
   var h='';
+  if(isAdmin()){
+    h+='<div class="card"><h2>Data simulasi project SFF</h2>'+
+      '<p class="muted">Isi data contoh project SFF di 29 STO (tim, BOQ, progres, material, target Kurva S, snapshot, catatan, timeplan) untuk presentasi. Semua data simulasi ditandai [SIMULASI] dan bisa dikosongkan lagi, kembali bersih tanpa menghapus site dan akun.</p>'+
+      '<div class="flex"><button class="btn" onclick="App.simulationSeed()">Isi simulasi project SFF</button>'+
+      '<button class="btn danger" onclick="App.simulationClear()">Kosongkan data simulasi</button></div></div>';
+  }
   // Site
   h+='<div class="card"><div class="flex"><h2 style="margin:0">Masterdata site ('+data.sites.length+')</h2>'+
     '<span class="spacer"></span>'+
@@ -924,10 +947,10 @@ var App={
       p=Promise.all([api('sites'),api('documentMatrix')]).then(function(r){
         state.sites=r[0].sites;state.weights=r[0].weights;
         if(!state.monSite&&state.sites.length)state.monSite=String(state.sites[0].id);
-        return Promise.all([api('materials',{siteId:state.monSite}),
+        return Promise.all([api('materials',{siteId:state.monSite}),api('materials',{}),
           api('progressHistory',{siteId:state.monSite})]).then(function(r2){
           renderMonitoring({sites:r[0].sites,weights:r[0].weights,matrix:r[1].matrix,
-            materials:r2[0].materials,history:r2[1].history});
+            materials:r2[0].materials,allMaterials:r2[1].materials,history:r2[2].history});
         });
       });
     } else if(view==='dokumen'){
@@ -945,6 +968,14 @@ var App={
         });
     }
     if(p)p.catch(showError);
+  },
+  simulationSeed:function(){
+    if(!confirm('Isi data simulasi project SFF di 29 STO? Data progres/BOQ/material saat ini akan ditimpa data contoh bertanda [SIMULASI].'))return;
+    api('simulationSeed').then(function(){toast('Simulasi project SFF terisi.');App.go('dashboard');}).catch(function(e){toast(e.message);});
+  },
+  simulationClear:function(){
+    if(!confirm('Kosongkan data simulasi? Progres, BOQ, material, tim, target, snapshot, catatan, dan timeplan simulasi dihapus. Site dan akun tetap.'))return;
+    api('simulationClear').then(function(){toast('Data simulasi dikosongkan.');App.go('dashboard');}).catch(function(e){toast(e.message);});
   },
   logout:function(){
     api('logout').catch(function(){}).then(function(){
