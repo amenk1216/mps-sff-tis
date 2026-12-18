@@ -59,6 +59,28 @@ th{background:#f3f7f9;font-size:13px;color:var(--muted)}
 .slider-row{display:grid;grid-template-columns:130px 1fr 76px;gap:10px;align-items:center;margin-bottom:10px}
 .flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.spacer{flex:1}
 footer{color:var(--muted);font-size:12px;text-align:center;padding:18px}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes barGrow{from{width:0}}
+@keyframes pinPulse{0%{r:5;opacity:.9}70%{r:15;opacity:0}100%{r:15;opacity:0}}
+@keyframes shine{from{background-position:0% 50%}to{background-position:200% 50%}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.card{animation:fadeUp .55s ease both}
+.grid.kpi .card:nth-child(2){animation-delay:.08s}.grid.kpi .card:nth-child(3){animation-delay:.16s}.grid.kpi .card:nth-child(4){animation-delay:.24s}
+.bar>i{animation:barGrow 1.2s ease both;transition:width 1s ease}
+.hero{background:linear-gradient(120deg,#083c46,#0b5563,#0e7490,#14b8a6,#0e7490);background-size:200% 200%;animation:shine 9s linear infinite;color:#fff;border:none}
+.hero h2{font-size:24px;margin:0}.hero .muted{color:#d7f3f8}
+.kpi{border-top:5px solid var(--brand2);overflow:hidden;position:relative}
+.kpi.c1{border-top-color:#0e7490}.kpi.c2{border-top-color:#14b8a6}.kpi.c3{border-top-color:#d97706}.kpi.c4{border-top-color:#7c3aed}
+.kpi.c1 .num{color:#0e7490}.kpi.c2 .num{color:#0f766e}.kpi.c3 .num{color:#b45309}.kpi.c4 .num{color:#6d28d9}
+.donut-wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.donut{animation:floaty 5s ease-in-out infinite}
+.region-row .bar>i{background:linear-gradient(90deg,var(--rc,#0e7490),#14b8a6)}
+.site-card{transition:transform .25s ease,box-shadow .25s ease}
+.site-card:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(16,42,54,.16)}
+.pin-pulse{fill:none;stroke:#d97706;stroke-width:2;animation:pinPulse 2.2s ease-out infinite;pointer-events:none}
+.map-label{font-size:9px;font-weight:800;fill:#083c46;paint-order:stroke;stroke:#fff;stroke-width:2.6px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:640px){.gantt-row{grid-template-columns:1fr}.slider-row{grid-template-columns:96px 1fr 64px}
 header.top h1{font-size:16px}main{padding:10px}.card{padding:12px}}
 </style>
@@ -201,6 +223,17 @@ function renderShell(content){
   });
   h+='</nav><main>'+content+'</main><footer>MPS SFF-TIS · Berkas tersimpan di Google Drive administrator</footer>';
   $('root').innerHTML=h;
+  document.querySelectorAll('.count').forEach(function(el){
+    var target=parseFloat(el.getAttribute('data-count'))||0, suffix=el.getAttribute('data-suffix')||'';
+    var start=null;
+    function step(ts){
+      if(!start)start=ts;
+      var t=Math.min(1,(ts-start)/1200), eased=1-Math.pow(1-t,3), val=target*eased;
+      el.textContent=(suffix?val.toFixed(2).replace('.',','):Math.round(val).toLocaleString('id-ID'))+suffix;
+      if(t<1)requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  });
 }
 function loading(){renderShell('<div class="card">Memuat data…</div>');}
 function showError(e){renderShell('<div class="card"><div class="err">'+esc(e.message||e)+'</div>'+
@@ -263,11 +296,14 @@ function mapSvg(sites){
     if((lat==null||lng==null)&&STO_COORD[s.name]){lat=STO_COORD[s.name][0];lng=STO_COORD[s.name][1];}
     if(lat==null||lng==null)return;
     var x=X(lng),y=Y(lat);
-    h+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5" fill="#d97706" stroke="#fff" stroke-width="1.6"><title>'+
+    var pinColor=s.weighted>=75?'#16a34a':s.weighted>=50?'#0e7490':s.weighted>=25?'#d97706':'#dc2626';
+    h+='<circle class="pin-pulse" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5" style="animation-delay:'+((s.sort%10)*0.22)+'s"/>'+
+      '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="6" fill="'+pinColor+'" stroke="#fff" stroke-width="1.6"><title>'+
       esc(s.sort+'. '+s.name+' ('+s.region+') · '+fmtPct(s.weighted))+'</title></circle>'+
-      '<text x="'+x.toFixed(1)+'" y="'+(y+2.6).toFixed(1)+'" font-size="6.5" font-weight="700" fill="#fff" text-anchor="middle">'+s.sort+'</text>';
+      '<text x="'+x.toFixed(1)+'" y="'+(y+2.6).toFixed(1)+'" font-size="6.5" font-weight="700" fill="#fff" text-anchor="middle">'+s.sort+'</text>'+
+      '<text class="map-label" x="'+(x+8).toFixed(1)+'" y="'+(y-6).toFixed(1)+'">'+Math.round(s.weighted)+'%</text>';
   });
-  h+='</svg><p class="muted">Titik bernomor sesuai urutan site di daftar per region di bawah. Arahkan kursor ke titik untuk nama STO dan progresnya.</p>';
+  h+='</svg><p class="muted">Titik bernomor sesuai urutan site, angka di samping titik adalah progres site. Hijau ≥75%, biru ≥50%, oranye ≥25%, merah di bawah 25%. Arahkan kursor ke titik untuk nama STO.</p>';
   return h;
 }
 function renderDashboard(){
@@ -284,25 +320,36 @@ function renderDashboard(){
     '</select></div><div style="min-width:220px"><label>Filter site</label>'+
     '<select id="f-site" onchange="App.dashFilter()">'+siteOptions(state.dashSite,true)+'</select></div></div></div>';
 
+  var donutC=2*Math.PI*52, donutOff=donutC*(1-Math.min(100,k.overallProgress)/100);
+  h+='<div class="card hero"><div class="flex"><div><h2>Manajemen Proyek SFF TIS — Tahap 1</h2>'+
+    '<div class="muted">29 STO se-Indonesia · progres, material, dokumen, dan peta site dalam satu dashboard</div></div>'+
+    '<span class="spacer"></span><div class="donut-wrap"><svg class="donut" width="128" height="128" viewBox="0 0 128 128">'+
+    '<circle cx="64" cy="64" r="52" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="13"/>'+
+    '<circle cx="64" cy="64" r="52" fill="none" stroke="#fbbf24" stroke-width="13" stroke-linecap="round" '+
+    'stroke-dasharray="'+donutC.toFixed(1)+'" stroke-dashoffset="'+donutOff.toFixed(1)+'" transform="rotate(-90 64 64)">'+
+    '<animate attributeName="stroke-dashoffset" from="'+donutC.toFixed(1)+'" to="'+donutOff.toFixed(1)+'" dur="1.4s" fill="freeze"/></circle>'+
+    '<text x="64" y="62" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">'+fmtPct(k.overallProgress)+'</text>'+
+    '<text x="64" y="80" text-anchor="middle" font-size="11" fill="#d7f3f8">progres keseluruhan</text></svg></div></div></div>';
   h+='<div class="grid kpi">'+
-    '<div class="card kpi"><div class="lbl">Total site</div><div class="num">'+fmtNum(k.totalSites)+'</div>'+
+    '<div class="card kpi c1"><div class="lbl">Total site</div><div class="num count" data-count="'+k.totalSites+'">0</div>'+
       '<div class="muted">site Tahap 1'+(state.dashRegion||state.dashSite?' (sesuai filter)':'')+'</div></div>'+
-    '<div class="card kpi"><div class="lbl">Progres keseluruhan (berbobot)</div><div class="num">'+fmtPct(k.overallProgress)+'</div>'+
+    '<div class="card kpi c2"><div class="lbl">Progres keseluruhan (berbobot)</div><div class="num count" data-count="'+k.overallProgress+'" data-suffix="%">0%</div>'+
       '<div class="bar"><i style="width:'+Math.min(100,k.overallProgress)+'%"></i></div>'+
       '<div class="muted">Bobot: Persiapan '+d.weights.persiapan+' · Instalasi '+d.weights.instalasi+
       ' · Pengujian '+d.weights.pengujian+' · Dokumentasi '+d.weights.dokumentasi+'</div></div>'+
-    '<div class="card kpi"><div class="lbl">Material terpasang</div><div class="num">'+fmtNum(k.materialInstalled)+
+    '<div class="card kpi c3"><div class="lbl">Material terpasang</div><div class="num count" data-count="'+k.materialInstalled+'">0</div><div class="num" style="font-size:16px;color:var(--muted)">dari '+fmtNum(k.materialPlanned)+' unit</div><div style="display:none">'+fmtNum(k.materialInstalled)+
       ' <span style="font-size:16px;color:var(--muted)">/ '+fmtNum(k.materialPlanned)+'</span></div>'+
       '<div class="muted">'+(k.materialPlanned?fmtPct(k.materialInstalled/k.materialPlanned*100)+' dari rencana':'Belum ada data material')+'</div></div>'+
-    '<div class="card kpi"><div class="lbl">Kelengkapan dokumen</div><div class="num">'+fmtPct(k.docPercent)+'</div>'+
+    '<div class="card kpi c4"><div class="lbl">Kelengkapan dokumen</div><div class="num count" data-count="'+k.docPercent+'" data-suffix="%">0%</div>'+
       '<div class="bar amber"><i style="width:'+Math.min(100,k.docPercent)+'%"></i></div>'+
       '<div class="muted">'+fmtNum(k.docFilled)+' dari '+fmtNum(k.docTotal)+' slot (site × kategori A–I)</div></div></div>';
 
   h+='<div class="grid two"><div class="card"><h2>Kurva S — target vs aktual</h2>'+sCurveSvg(d.targets,d.snapshots)+'</div>';
   h+='<div class="card"><h2>Progres per region</h2>';
   if(!d.regionProgress.length)h+='<p class="muted">Tidak ada site pada filter ini.</p>';
-  d.regionProgress.forEach(function(r){
-    h+='<div style="margin-bottom:12px"><div class="flex"><strong>'+esc(r.region)+'</strong>'+
+  var regionColors=['#0e7490','#16a34a','#d97706','#dc2626','#7c3aed','#0284c7','#db2777','#65a30d'];
+  d.regionProgress.forEach(function(r,ri){
+    h+='<div class="region-row" style="margin-bottom:12px;--rc:'+regionColors[ri%regionColors.length]+'"><div class="flex"><strong style="color:'+regionColors[ri%regionColors.length]+'">● '+esc(r.region)+'</strong>'+
       '<span class="muted">'+r.count+' site</span><span class="spacer"></span><strong>'+fmtPct(r.progress)+'</strong></div>'+
       '<div class="bar"><i style="width:'+Math.min(100,r.progress)+'%"></i></div></div>';
   });
@@ -314,7 +361,7 @@ function renderDashboard(){
   Object.keys(byRegion).forEach(function(region){
     h+='<h3>'+esc(region)+'</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">';
     byRegion[region].forEach(function(s){
-      h+='<div style="border:1px solid var(--line);border-radius:10px;padding:10px">'+
+      h+='<div class="site-card" style="border:1px solid var(--line);border-radius:10px;padding:10px">'+
         '<strong>'+s.sort+'. '+esc(s.name)+'</strong> <span class="badge grey">TREG '+esc(s.treg)+'</span>'+
         '<div class="muted">'+esc(s.team_name||'Tim belum ditentukan')+' · BOQ '+s.boq_indoor+'/'+s.boq_outdoor+'/'+s.boq_acs+'</div>'+
         '<div class="flex" style="margin-top:6px"><div class="bar" style="flex:1"><i style="width:'+Math.min(100,s.weighted)+'%"></i></div>'+
