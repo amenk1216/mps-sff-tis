@@ -1,0 +1,1187 @@
+'use strict';
+/**
+ * MPS SFF-TIS — satu endpoint serverless: POST /api  { action, ... }
+ * Penyimpanan: PostgreSQL (DATABASE_URL) untuk data + metadata berkas.
+ * Isi berkas TIDAK disimpan di sini: diteruskan ke Google Apps Script
+ * (DRIVE_WEBHOOK_URL + DRIVE_SECRET) yang menyimpannya di Google Drive.
+ */
+const crypto = require('crypto');
+const { neon } = require('@neondatabase/serverless');
+
+const DRIVE_NOT_CONNECTED = 'Penyimpanan Google Drive belum dihubungkan administrator';
+const MAX_FILE_BYTES = Math.floor(3.5 * 1024 * 1024); // batas body Vercel ~4,5 MB; base64 mengembang ~33%
+const SESSION_IDLE_MS = 8 * 60 * 60 * 1000;
+const ROLES = ['Admin', 'PM', 'Lapangan', 'Viewer'];
+const CATEGORIES = {
+  A: 'Survey & Desain', B: 'Material & Pengiriman', C: 'Instalasi', D: 'Berita Acara',
+  E: 'Data List', F: 'Layout ABD', G: 'Foto Instalasi', H: 'Pengujian & Commissioning',
+  I: 'Serah Terima & Lainnya',
+};
+const MATERIAL_STATUSES = ['Belum datang', 'Dalam pengiriman', 'Tiba di site', 'Terpasang', 'Teruji'];
+const MATERIAL_CATEGORIES = ['CCTV', 'ACS', 'Lainnya'];
+const DEFAULT_WEIGHTS = { persiapan: 60, instalasi: 20, pengujian: 16, dokumentasi: 4 };
+const COMMON_PASSWORDS = new Set([
+  'password123456', 'password1234', '123456789012', '1234567890', 'qwerty123456',
+  'admin123456', 'administrator', 'letmein12345', 'iloveyou1234', 'indonesia123',
+  'jakarta12345', 'telkom123456', 'cctv12345678', 'proyek123456', 'rahasia12345',
+]);
+
+// 29 site Tahap 1 — urutan, kelompok region, dan TREG persis seperti ketentuan.
+// Nomor 28 (Maumere) region SULAWESI agar urutan tabel utuh; nomor 29 Samarinda
+// region KALIMANTAN dengan sort 29 sehingga tampil paling akhir.
+const SEED_SITES = [
+  ['STO KOTA', 'JAKARTA', 'II'], ['STO KEBAYORAN', 'JAKARTA', 'II'],
+  ['STO JATINEGARA', 'JAKARTA', 'II'], ['STO MANGGA BESAR', 'JAKARTA', 'II'],
+  ['STO CEMPAKA PUTIH', 'JAKARTA', 'II'],
+  ['STO CIREBON', 'JAWA BARAT', 'II'], ['STO CICADAS', 'JAWA BARAT', 'II'],
+  ['STO CIKUPA', 'JAWA BARAT', 'II'], ['STO LEMBONG', 'JAWA BARAT', 'II'],
+  ['STO KUDUS', 'JAWA TENGAH', 'III'], ['STO PURWOKERTO', 'JAWA TENGAH', 'III'],
+  ['STO YOGYAKARTA KOTABARU', 'JAWA TENGAH', 'III'], ['STO SOLO GLADAK', 'JAWA TENGAH', 'III'],
+  ['STO PASURUAN', 'JAWA TIMUR', 'III'], ['STO JEMBER COKRO', 'JAWA TIMUR', 'III'],
+  ['STO GOMBEL', 'JAWA TIMUR', 'III'],
+  ['STO BIMA', 'BALI NUSRA', 'III'],
+  ['STO BUKIT TINGGI', 'SUMATERA', 'I'], ['STO PADANG CENTRUM', 'SUMATERA', 'I'],
+  ['STO MEDAN CENTRUM', 'SUMATERA', 'I'], ['STO PALEMBANG CENTRUM', 'SUMATERA', 'I'],
+  ['STO BANJARMASIN CENTRUM', 'KALIMANTAN', 'IV'], ['STO SEI KAKAP', 'KALIMANTAN', 'IV'],
+  ['STO BALIKPAPAN CENTRUM', 'KALIMANTAN', 'IV'],
+  ['STO MANADO B', 'SULAWESI', 'V'], ['STO PANIKI', 'SULAWESI', 'V'],
+  ['STO PALU 1', 'SULAWESI', 'V'],
+  ['STO MAUMERE', 'SULAWESI', 'III'],
+  ['STO SAMARINDA', 'KALIMANTAN', 'IV'],
+].map((s, i) => ({ name: s[0], region: s[1], treg: s[2], sort: i + 1 }));
+
+/* ---------------- util murni (diuji lokal) ---------------- */
+function weightedProgress(site, weights) {
+  const w = weights || DEFAULT_WEIGHTS;
+  const total = (Number(w.persiapan) || 0) + (Number(w.instalasi) || 0) +
+    (Number(w.pengujian) || 0) + (Number(w.dokumentasi) || 0);
+  if (!total) return 0;
+  const v = (Number(site.prog_persiapan) || 0) * w.persiapan +
+    (Number(site.prog_instalasi) || 0) * w.instalasi +
+    (Number(site.prog_pengujian) || 0) * w.pengujian +
+    (Number(site.prog_dokumentasi) || 0) * w.dokumentasi;
+  return Math.round((v / total) * 100) / 100;
+}
+function validatePassword(password, username) {
+  const p = String(password || '');
+  if (p.length < 12) return 'Password minimal 12 karakter.';
+  if (COMMON_PASSWORDS.has(p.toLowerCase())) return 'Password terlalu umum. Pilih password lain yang lebih kuat.';
+  if (username && p.toLowerCase() === String(username).toLowerCase()) return 'Password tidak boleh sama dengan username.';
+  if (/^(.)\1+$/.test(p)) return 'Password terlalu mudah ditebak.';
+  return null;
+}
+function clampPercent(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(100, Math.max(0, Math.round(n * 100) / 100));
+}
+function cleanStr(v, max) { return String(v == null ? '' : v).trim().slice(0, max || 500); }
+function toInt(v, def) { const n = parseInt(v, 10); return Number.isFinite(n) ? n : (def || 0); }
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function csvCell(v) {
+  const s = String(v == null ? '' : v);
+  return /[",\n\r;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function toCsv(headers, rows) {
+  return '\uFEFF' + [headers].concat(rows).map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+/** Parser CSV sederhana (koma atau titik koma, kutip ganda). */
+function parseCsv(text) {
+  const src = String(text || '').replace(/^\uFEFF/, '');
+  const firstLine = src.split(/\r?\n/)[0] || '';
+  const delim = (firstLine.split(';').length > firstLine.split(',').length) ? ';' : ',';
+  const rows = []; let row = [], cell = '', inQ = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (inQ) {
+      if (c === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else inQ = false; }
+      else cell += c;
+    } else if (c === '"') inQ = true;
+    else if (c === delim) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && src[i + 1] === '\n') i++;
+      row.push(cell); cell = '';
+      if (row.some((x) => x.trim() !== '')) rows.push(row);
+      row = [];
+    } else cell += c;
+  }
+  row.push(cell);
+  if (row.some((x) => x.trim() !== '')) rows.push(row);
+  if (!rows.length) return [];
+  const headers = rows[0].map((h) => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''));
+  return rows.slice(1).map((r) => {
+    const o = {};
+    headers.forEach((h, i) => { o[h] = (r[i] || '').trim(); });
+    return o;
+  });
+}
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return { salt, hash };
+}
+function verifyPassword(password, salt, expectedHex) {
+  try {
+    const got = crypto.scryptSync(String(password), String(salt), 64);
+    const exp = Buffer.from(String(expectedHex), 'hex');
+    return exp.length === got.length && crypto.timingSafeEqual(got, exp);
+  } catch (_) { return false; }
+}
+function sha256(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }
+function safeFileName(name) {
+  return cleanStr(name, 180).replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ') || 'berkas';
+}
+
+/* ---------------- database ---------------- */
+let sqlClient = null;
+let schemaReady = null;
+function getSql() {
+  if (sqlClient) return sqlClient;
+  if (!process.env.DATABASE_URL) return null;
+  sqlClient = neon(process.env.DATABASE_URL);
+  return sqlClient;
+}
+async function q(sql, params) {
+  const rows = await getSql().query(sql, params || []);
+  return { rows };
+}
+
+async function ensureSchema() {
+  if (schemaReady) return schemaReady;
+  schemaReady = (async () => {
+    await q(`CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
+      password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'Viewer',
+      active BOOLEAN NOT NULL DEFAULT TRUE, failed_attempts INT NOT NULL DEFAULT 0,
+      locked_until TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS presentation_codes (
+      id SERIAL PRIMARY KEY, code_hash TEXT UNIQUE NOT NULL, label TEXT NOT NULL DEFAULT '',
+      expires_at TIMESTAMPTZ NOT NULL, active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_by TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      last_used_at TIMESTAMPTZ)`);
+    await q(`CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY, user_id INT REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL DEFAULT 'user',
+      presentation_id INT REFERENCES presentation_codes(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS teams (
+      id SERIAL PRIMARY KEY, name TEXT UNIQUE NOT NULL, leader TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS sites (
+      id SERIAL PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT UNIQUE NOT NULL,
+      region TEXT NOT NULL DEFAULT '', treg TEXT NOT NULL DEFAULT '',
+      address TEXT NOT NULL DEFAULT '', lat DOUBLE PRECISION, lng DOUBLE PRECISION,
+      boq_indoor INT NOT NULL DEFAULT 0, boq_outdoor INT NOT NULL DEFAULT 0,
+      boq_acs INT NOT NULL DEFAULT 0,
+      team_id INT REFERENCES teams(id) ON DELETE SET NULL,
+      sort INT NOT NULL DEFAULT 999,
+      prog_persiapan DOUBLE PRECISION NOT NULL DEFAULT 0,
+      prog_instalasi DOUBLE PRECISION NOT NULL DEFAULT 0,
+      prog_pengujian DOUBLE PRECISION NOT NULL DEFAULT 0,
+      prog_dokumentasi DOUBLE PRECISION NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value JSONB NOT NULL)`);
+    await q(`CREATE TABLE IF NOT EXISTS weekly_targets (
+      id SERIAL PRIMARY KEY, week_label TEXT NOT NULL, week_date DATE NOT NULL,
+      target_percent DOUBLE PRECISION NOT NULL DEFAULT 0, notes TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS snapshots (
+      id SERIAL PRIMARY KEY, week_label TEXT NOT NULL, week_date DATE NOT NULL,
+      planned_percent DOUBLE PRECISION NOT NULL DEFAULT 0,
+      actual_percent DOUBLE PRECISION NOT NULL DEFAULT 0, notes TEXT NOT NULL DEFAULT '',
+      created_by TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS weekly_notes (
+      id SERIAL PRIMARY KEY, week_label TEXT NOT NULL DEFAULT '', content TEXT NOT NULL,
+      created_by TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS progress_history (
+      id SERIAL PRIMARY KEY, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+      username TEXT NOT NULL DEFAULT '', old_values JSONB NOT NULL, new_values JSONB NOT NULL,
+      note TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS materials (
+      id SERIAL PRIMARY KEY, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'CCTV',
+      qty_planned INT NOT NULL DEFAULT 0, qty_installed INT NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'Belum datang', notes TEXT NOT NULL DEFAULT '',
+      updated_by TEXT NOT NULL DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS documents (
+      id SERIAL PRIMARY KEY, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+      category TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL DEFAULT '',
+      size BIGINT NOT NULL DEFAULT 0, drive_file_id TEXT NOT NULL DEFAULT '',
+      drive_url TEXT NOT NULL DEFAULT '', uploaded_by TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS tasks (
+      id SERIAL PRIMARY KEY, site_id INT REFERENCES sites(id) ON DELETE CASCADE,
+      team_id INT REFERENCES teams(id) ON DELETE SET NULL,
+      title TEXT NOT NULL, phase TEXT NOT NULL DEFAULT '',
+      planned_start DATE, planned_end DATE, actual_start DATE, actual_end DATE,
+      progress DOUBLE PRECISION NOT NULL DEFAULT 0, notes TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    // Seed 29 site Tahap 1 bila tabel sites kosong.
+    const c = await q('SELECT COUNT(*)::int AS n FROM sites');
+    if (c.rows[0].n === 0) {
+      for (const s of SEED_SITES) {
+        await q(`INSERT INTO sites (name, region, treg, address, boq_indoor, boq_outdoor, boq_acs, sort)
+                 VALUES ($1,$2,$3,'',0,0,0,$4) ON CONFLICT (name) DO NOTHING`,
+          [s.name, s.region, s.treg, s.sort]);
+      }
+    }
+    await q(`INSERT INTO settings (key, value) VALUES ('weights', $1::jsonb)
+             ON CONFLICT (key) DO NOTHING`, [JSON.stringify(DEFAULT_WEIGHTS)]);
+  })();
+  try { await schemaReady; } catch (e) { schemaReady = null; throw e; }
+  return schemaReady;
+}
+async function getWeights() {
+  const r = await q(`SELECT value FROM settings WHERE key='weights'`);
+  if (!r.rows.length) return { ...DEFAULT_WEIGHTS };
+  const v = typeof r.rows[0].value === 'string' ? JSON.parse(r.rows[0].value) : r.rows[0].value;
+  return { ...DEFAULT_WEIGHTS, ...v };
+}
+
+/* ---------------- sesi & RBAC ---------------- */
+function parseCookies(req) {
+  const out = {};
+  String((req.headers && req.headers.cookie) || '').split(';').forEach((part) => {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  });
+  return out;
+}
+function isHttps(req) {
+  return String((req.headers && req.headers['x-forwarded-proto']) || '').includes('https');
+}
+function setSessionCookie(res, req, token) {
+  const secure = isHttps(req) ? '; Secure' : '';
+  res.setHeader('Set-Cookie',
+    `mps_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_IDLE_MS / 1000}${secure}`);
+}
+function clearSessionCookie(res, req) {
+  const secure = isHttps(req) ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `mps_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${secure}`);
+}
+async function createSession(res, req, userId, kind, presentationId) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  await q(`INSERT INTO sessions (token_hash, user_id, kind, presentation_id) VALUES ($1,$2,$3,$4)`,
+    [sha256(token), userId || null, kind || 'user', presentationId || null]);
+  setSessionCookie(res, req, token);
+  return token;
+}
+/** Kembalikan {kind:'user', user} | {kind:'presentation'} | null. Idle timeout 8 jam. */
+async function getAuth(req) {
+  const token = parseCookies(req).mps_session;
+  if (!token) return null;
+  const r = await q(`SELECT s.token_hash, s.kind, s.last_seen_at, s.presentation_id,
+      u.id AS user_id, u.username, u.name, u.role, u.active,
+      p.active AS pres_active, p.expires_at AS pres_expires
+    FROM sessions s
+    LEFT JOIN users u ON u.id = s.user_id
+    LEFT JOIN presentation_codes p ON p.id = s.presentation_id
+    WHERE s.token_hash = $1`, [sha256(token)]);
+  if (!r.rows.length) return null;
+  const s = r.rows[0];
+  if (Date.now() - new Date(s.last_seen_at).getTime() > SESSION_IDLE_MS) {
+    await q('DELETE FROM sessions WHERE token_hash=$1', [s.token_hash]);
+    return null;
+  }
+  if (s.kind === 'presentation') {
+    if (!s.pres_active || new Date(s.pres_expires).getTime() < Date.now()) {
+      await q('DELETE FROM sessions WHERE token_hash=$1', [s.token_hash]);
+      return null;
+    }
+    await q('UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1', [s.token_hash]);
+    return { kind: 'presentation' };
+  }
+  if (!s.user_id || !s.active) return null;
+  await q('UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1', [s.token_hash]);
+  return { kind: 'user', user: { id: s.user_id, username: s.username, name: s.name, role: s.role } };
+}
+class ApiError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+function requireAuth(auth) {
+  if (!auth) throw new ApiError(401, 'Silakan login terlebih dahulu.');
+  return auth;
+}
+function requireRole(auth, roles) {
+  requireAuth(auth);
+  if (auth.kind !== 'user' || !roles.includes(auth.user.role)) {
+    throw new ApiError(403, 'Peran Anda tidak diizinkan melakukan tindakan ini.');
+  }
+  return auth.user;
+}
+const CAN_READ = ['Admin', 'PM', 'Lapangan', 'Viewer'];
+const CAN_FIELD = ['Admin', 'PM', 'Lapangan'];      // progres, material, upload, catatan
+const CAN_MANAGE = ['Admin', 'PM'];                 // site, tim, target, timeplan, dokumen hapus
+function requireRead(auth) {
+  requireAuth(auth);
+  if (auth.kind === 'presentation') return { username: '(presentasi)', role: 'Viewer' };
+  if (!CAN_READ.includes(auth.user.role)) throw new ApiError(403, 'Tidak diizinkan.');
+  return auth.user;
+}
+
+/* ---------------- Google Drive via Apps Script ---------------- */
+function driveConfigured() {
+  return Boolean(process.env.DRIVE_WEBHOOK_URL && process.env.DRIVE_SECRET);
+}
+async function driveCall(payload) {
+  if (!driveConfigured()) throw new ApiError(503, DRIVE_NOT_CONNECTED + '. Hubungi administrator untuk menghubungkannya, lalu coba lagi.');
+  let resp;
+  try {
+    resp = await fetch(process.env.DRIVE_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ secret: process.env.DRIVE_SECRET, ...payload }),
+      redirect: 'follow',
+    });
+  } catch (_) {
+    throw new ApiError(502, 'Gagal menghubungi penyimpanan Google Drive. Coba lagi beberapa saat.');
+  }
+  const text = await resp.text();
+  let data;
+  try { data = JSON.parse(text); } catch (_) {
+    throw new ApiError(502, 'Penyimpanan Google Drive memberi respons tidak dikenal. Periksa pemasangan Apps Script.');
+  }
+  if (!resp.ok || data.error) {
+    throw new ApiError(502, 'Penyimpanan Google Drive menolak permintaan: ' + cleanStr(data.error || resp.status, 200));
+  }
+  return data;
+}
+async function driveUpload(name, mime, base64, folderPath) {
+  return driveCall({ op: 'upload', name: safeFileName(name), mime: mime || 'application/octet-stream', base64, folderPath });
+}
+
+/* ---------------- data bersama ---------------- */
+async function listSites() {
+  const r = await q(`SELECT s.*, t.name AS team_name FROM sites s
+    LEFT JOIN teams t ON t.id = s.team_id ORDER BY s.sort ASC, s.name ASC`);
+  return r.rows.map(normalizeSite);
+}
+function normalizeSite(s) {
+  return {
+    id: s.id, code: s.code || '', name: s.name, region: s.region, treg: s.treg,
+    address: s.address || '', lat: s.lat == null ? null : Number(s.lat),
+    lng: s.lng == null ? null : Number(s.lng),
+    boq_indoor: toInt(s.boq_indoor), boq_outdoor: toInt(s.boq_outdoor), boq_acs: toInt(s.boq_acs),
+    team_id: s.team_id || null, team_name: s.team_name || '', sort: toInt(s.sort, 999),
+    prog_persiapan: Number(s.prog_persiapan) || 0, prog_instalasi: Number(s.prog_instalasi) || 0,
+    prog_pengujian: Number(s.prog_pengujian) || 0, prog_dokumentasi: Number(s.prog_dokumentasi) || 0,
+  };
+}
+async function getSite(id) {
+  const r = await q(`SELECT s.*, t.name AS team_name FROM sites s
+    LEFT JOIN teams t ON t.id = s.team_id WHERE s.id=$1`, [toInt(id)]);
+  if (!r.rows.length) throw new ApiError(404, 'Site tidak ditemukan.');
+  return normalizeSite(r.rows[0]);
+}
+function dateStr(v) {
+  if (!v) return '';
+  const d = v instanceof Date ? v : new Date(v);
+  if (isNaN(d)) return cleanStr(v, 10);
+  return d.toISOString().slice(0, 10);
+}
+function validDateOrNull(v) {
+  const s = cleanStr(v, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+}
+
+/* ---------------- actions ---------------- */
+const actions = {};
+
+actions.bootstrap = async (ctx) => {
+  const c = await q('SELECT COUNT(*)::int AS n FROM users');
+  return {
+    needsSetup: c.rows[0].n === 0,
+    user: ctx.auth && ctx.auth.kind === 'user' ? ctx.auth.user : null,
+    presentation: Boolean(ctx.auth && ctx.auth.kind === 'presentation'),
+    driveConfigured: driveConfigured(),
+    categories: CATEGORIES, roles: ROLES,
+    materialStatuses: MATERIAL_STATUSES, materialCategories: MATERIAL_CATEGORIES,
+    maxFileBytes: MAX_FILE_BYTES,
+  };
+};
+
+actions.setupAdmin = async (ctx) => {
+  const c = await q('SELECT COUNT(*)::int AS n FROM users');
+  if (c.rows[0].n > 0) throw new ApiError(409, 'Administrator pertama sudah dibuat. Silakan login.');
+  const username = cleanStr(ctx.body.username, 50).toLowerCase();
+  const name = cleanStr(ctx.body.name, 100);
+  if (!/^[a-z0-9._-]{3,50}$/.test(username)) throw new ApiError(400, 'Username 3–50 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
+  if (!name) throw new ApiError(400, 'Nama wajib diisi.');
+  const err = validatePassword(ctx.body.password, username);
+  if (err) throw new ApiError(400, err);
+  const { salt, hash } = hashPassword(ctx.body.password);
+  const r = await q(`INSERT INTO users (username, name, password_hash, salt, role)
+    VALUES ($1,$2,$3,$4,'Admin') RETURNING id, username, name, role`, [username, name, hash, salt]);
+  await createSession(ctx.res, ctx.req, r.rows[0].id, 'user', null);
+  return { user: r.rows[0] };
+};
+
+actions.login = async (ctx) => {
+  const username = cleanStr(ctx.body.username, 50).toLowerCase();
+  const generic = new ApiError(401, 'Username atau password salah.');
+  const r = await q('SELECT * FROM users WHERE username=$1', [username]);
+  if (!r.rows.length) { hashPassword('penyeimbang-waktu'); throw generic; }
+  const u = r.rows[0];
+  if (u.locked_until && new Date(u.locked_until).getTime() > Date.now()) throw generic;
+  if (!u.active || !verifyPassword(ctx.body.password || '', u.salt, u.password_hash)) {
+    const failed = toInt(u.failed_attempts) + 1;
+    if (failed >= 5) {
+      await q('UPDATE users SET failed_attempts=0, locked_until=$2 WHERE id=$1',
+        [u.id, new Date(Date.now() + 15 * 60 * 1000).toISOString()]);
+    } else {
+      await q('UPDATE users SET failed_attempts=$2 WHERE id=$1', [u.id, failed]);
+    }
+    throw generic;
+  }
+  await q('UPDATE users SET failed_attempts=0, locked_until=NULL WHERE id=$1', [u.id]);
+  await createSession(ctx.res, ctx.req, u.id, 'user', null);
+  return { user: { id: u.id, username: u.username, name: u.name, role: u.role } };
+};
+
+actions.logout = async (ctx) => {
+  const token = parseCookies(ctx.req).mps_session;
+  if (token) await q('DELETE FROM sessions WHERE token_hash=$1', [sha256(token)]);
+  clearSessionCookie(ctx.res, ctx.req);
+  return { ok: true };
+};
+
+actions.changePassword = async (ctx) => {
+  const user = requireRole(ctx.auth, CAN_READ);
+  const r = await q('SELECT * FROM users WHERE id=$1', [user.id]);
+  if (!r.rows.length || !verifyPassword(ctx.body.currentPassword || '', r.rows[0].salt, r.rows[0].password_hash)) {
+    throw new ApiError(401, 'Password saat ini salah.');
+  }
+  const err = validatePassword(ctx.body.newPassword, user.username);
+  if (err) throw new ApiError(400, err);
+  const { salt, hash } = hashPassword(ctx.body.newPassword);
+  await q('UPDATE users SET password_hash=$2, salt=$3, updated_at=now() WHERE id=$1', [user.id, hash, salt]);
+  // Cabut sesi lain, pertahankan sesi ini.
+  const token = parseCookies(ctx.req).mps_session;
+  await q('DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2', [user.id, sha256(token || '')]);
+  return { ok: true };
+};
+
+actions.dashboard = async (ctx) => {
+  requireRead(ctx.auth);
+  const weights = await getWeights();
+  let sites = await listSites();
+  const region = cleanStr(ctx.body.region, 80);
+  const siteId = toInt(ctx.body.siteId);
+  const allRegions = [...new Set(sites.map((s) => s.region).filter(Boolean))];
+  if (region) sites = sites.filter((s) => s.region === region);
+  if (siteId) sites = sites.filter((s) => s.id === siteId);
+  sites = sites.map((s) => ({ ...s, weighted: weightedProgress(s, weights) }));
+  const ids = sites.map((s) => s.id);
+  const overall = sites.length
+    ? Math.round((sites.reduce((a, s) => a + s.weighted, 0) / sites.length) * 100) / 100 : 0;
+
+  let matPlanned = 0, matInstalled = 0;
+  if (ids.length) {
+    const m = await q(`SELECT COALESCE(SUM(qty_planned),0)::int AS planned,
+      COALESCE(SUM(qty_installed),0)::int AS installed FROM materials WHERE site_id = ANY($1::int[])`, [ids]);
+    matPlanned = m.rows[0].planned; matInstalled = m.rows[0].installed;
+  }
+  let docFilled = 0;
+  const matrix = {};
+  if (ids.length) {
+    const d = await q(`SELECT site_id, category, COUNT(*)::int AS n FROM documents
+      WHERE site_id = ANY($1::int[]) GROUP BY site_id, category`, [ids]);
+    d.rows.forEach((row) => {
+      if (!matrix[row.site_id]) matrix[row.site_id] = {};
+      matrix[row.site_id][row.category] = row.n;
+      docFilled++;
+    });
+  }
+  const docPercent = sites.length ? Math.round((docFilled / (sites.length * 9)) * 10000) / 100 : 0;
+
+  const byRegion = {};
+  sites.forEach((s) => {
+    if (!byRegion[s.region]) byRegion[s.region] = { region: s.region, count: 0, sum: 0 };
+    byRegion[s.region].count++; byRegion[s.region].sum += s.weighted;
+  });
+  const regionProgress = Object.values(byRegion).map((r) => ({
+    region: r.region, count: r.count, progress: Math.round((r.sum / r.count) * 100) / 100,
+  }));
+
+  const targets = await q('SELECT * FROM weekly_targets ORDER BY week_date ASC, id ASC');
+  const snaps = await q('SELECT * FROM snapshots ORDER BY week_date ASC, id ASC');
+  const notes = await q('SELECT * FROM weekly_notes ORDER BY created_at DESC LIMIT 20');
+  let mediaDocs = [];
+  if (ids.length) {
+    const md = await q(`SELECT d.id, d.site_id, d.category, d.name, d.mime, d.size, d.drive_url, d.created_at, s.name AS site_name
+      FROM documents d JOIN sites s ON s.id=d.site_id
+      WHERE d.category IN ('F','G') AND d.site_id = ANY($1::int[])
+      ORDER BY d.created_at DESC LIMIT 60`, [ids]);
+    mediaDocs = md.rows;
+  }
+  return {
+    weights, sites, regions: allRegions, regionProgress, matrix,
+    kpi: {
+      totalSites: sites.length, overallProgress: overall,
+      materialPlanned: matPlanned, materialInstalled: matInstalled,
+      docPercent, docFilled, docTotal: sites.length * 9,
+    },
+    targets: targets.rows.map((t) => ({ ...t, week_date: dateStr(t.week_date), target_percent: Number(t.target_percent) })),
+    snapshots: snaps.rows.map((t) => ({
+      ...t, week_date: dateStr(t.week_date),
+      planned_percent: Number(t.planned_percent), actual_percent: Number(t.actual_percent),
+    })),
+    notes: notes.rows, mediaDocs,
+  };
+};
+
+/* ---- masterdata: site, tim, target, bobot, pengguna ---- */
+actions.sites = async (ctx) => { requireRead(ctx.auth); return { sites: await listSites(), weights: await getWeights() }; };
+
+function siteFields(b) {
+  const lat = b.lat === '' || b.lat == null ? null : Number(b.lat);
+  const lng = b.lng === '' || b.lng == null ? null : Number(b.lng);
+  if (lat != null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) throw new ApiError(400, 'Latitude tidak valid (-90 s.d. 90).');
+  if (lng != null && (!Number.isFinite(lng) || lng < -180 || lng > 180)) throw new ApiError(400, 'Longitude tidak valid (-180 s.d. 180).');
+  return {
+    code: cleanStr(b.code, 50), name: cleanStr(b.name, 120), region: cleanStr(b.region, 80),
+    treg: cleanStr(b.treg, 20), address: cleanStr(b.address, 500), lat, lng,
+    boq_indoor: Math.max(0, toInt(b.boq_indoor)), boq_outdoor: Math.max(0, toInt(b.boq_outdoor)),
+    boq_acs: Math.max(0, toInt(b.boq_acs)),
+    team_id: toInt(b.team_id) || null, sort: toInt(b.sort, 999),
+  };
+}
+actions.siteCreate = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  const f = siteFields(ctx.body);
+  if (!f.name) throw new ApiError(400, 'Nama site wajib diisi.');
+  try {
+    const r = await q(`INSERT INTO sites (code,name,region,treg,address,lat,lng,boq_indoor,boq_outdoor,boq_acs,team_id,sort)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+      [f.code, f.name, f.region, f.treg, f.address, f.lat, f.lng, f.boq_indoor, f.boq_outdoor, f.boq_acs, f.team_id, f.sort]);
+    return { site: await getSite(r.rows[0].id) };
+  } catch (e) {
+    if (String(e.message).includes('unique') || e.code === '23505') throw new ApiError(409, 'Nama site sudah ada.');
+    throw e;
+  }
+};
+actions.siteUpdate = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  const id = toInt(ctx.body.id); await getSite(id);
+  const f = siteFields(ctx.body);
+  if (!f.name) throw new ApiError(400, 'Nama site wajib diisi.');
+  try {
+    await q(`UPDATE sites SET code=$2,name=$3,region=$4,treg=$5,address=$6,lat=$7,lng=$8,
+      boq_indoor=$9,boq_outdoor=$10,boq_acs=$11,team_id=$12,sort=$13,updated_at=now() WHERE id=$1`,
+      [id, f.code, f.name, f.region, f.treg, f.address, f.lat, f.lng, f.boq_indoor, f.boq_outdoor, f.boq_acs, f.team_id, f.sort]);
+  } catch (e) {
+    if (String(e.message).includes('unique') || e.code === '23505') throw new ApiError(409, 'Nama site sudah ada.');
+    throw e;
+  }
+  return { site: await getSite(id) };
+};
+actions.siteDelete = async (ctx) => {
+  requireRole(ctx.auth, ['Admin']);
+  await getSite(ctx.body.id);
+  await q('DELETE FROM sites WHERE id=$1', [toInt(ctx.body.id)]);
+  return { ok: true, note: 'Metadata site terhapus. Berkas di Google Drive tidak ikut dihapus.' };
+};
+actions.siteImportCsv = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  const rows = parseCsv(ctx.body.csv || '');
+  if (!rows.length) throw new ApiError(400, 'CSV kosong atau tidak terbaca. Baris pertama harus berisi judul kolom.');
+  let created = 0, updated = 0, skipped = 0;
+  const errors = [];
+  for (const [idx, row] of rows.entries()) {
+    const name = cleanStr(row.nama || row.name || row.site || row.nama_site, 120);
+    const code = cleanStr(row.kode || row.code, 50);
+    if (!name && !code) { skipped++; continue; }
+    try {
+      let existing = null;
+      if (code) {
+        const r = await q('SELECT * FROM sites WHERE code=$1 AND code<>\'\'', [code]);
+        if (r.rows.length) existing = r.rows[0];
+      }
+      if (!existing && name) {
+        const r = await q('SELECT * FROM sites WHERE UPPER(name)=UPPER($1)', [name]);
+        if (r.rows.length) existing = r.rows[0];
+      }
+      const pick = (keys, fallback) => {
+        for (const k of keys) if (row[k] !== undefined && row[k] !== '') return row[k];
+        return fallback;
+      };
+      const base = existing ? normalizeSite(existing) : {};
+      const merged = {
+        code: code || base.code || '', name: name || base.name,
+        region: pick(['region', 'wilayah'], base.region || ''),
+        treg: pick(['treg'], base.treg || ''),
+        address: pick(['alamat', 'address'], base.address || ''),
+        lat: pick(['lat', 'latitude'], base.lat == null ? '' : base.lat),
+        lng: pick(['lng', 'lon', 'longitude'], base.lng == null ? '' : base.lng),
+        boq_indoor: pick(['boq_indoor', 'indoor'], base.boq_indoor || 0),
+        boq_outdoor: pick(['boq_outdoor', 'outdoor'], base.boq_outdoor || 0),
+        boq_acs: pick(['boq_acs', 'acs'], base.boq_acs || 0),
+        team_id: base.team_id || null,
+        sort: pick(['sort', 'urutan', 'no'], base.sort || 999),
+      };
+      const f = siteFields(merged);
+      if (existing) {
+        await q(`UPDATE sites SET code=$2,name=$3,region=$4,treg=$5,address=$6,lat=$7,lng=$8,
+          boq_indoor=$9,boq_outdoor=$10,boq_acs=$11,sort=$12,updated_at=now() WHERE id=$1`,
+          [existing.id, f.code, f.name, f.region, f.treg, f.address, f.lat, f.lng,
+           f.boq_indoor, f.boq_outdoor, f.boq_acs, f.sort]);
+        updated++;
+      } else {
+        await q(`INSERT INTO sites (code,name,region,treg,address,lat,lng,boq_indoor,boq_outdoor,boq_acs,sort)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+          [f.code, f.name, f.region, f.treg, f.address, f.lat, f.lng, f.boq_indoor, f.boq_outdoor, f.boq_acs, f.sort]);
+        created++;
+      }
+    } catch (e) {
+      skipped++;
+      if (errors.length < 10) errors.push(`Baris ${idx + 2}: ${e.message}`);
+    }
+  }
+  return { created, updated, skipped, errors };
+};
+actions.exportSitesCsv = async (ctx) => {
+  requireRead(ctx.auth);
+  const sites = await listSites();
+  return { filename: 'site-mps-sff-tis.csv', csv: toCsv(
+    ['no', 'kode', 'nama', 'region', 'treg', 'alamat', 'lat', 'lng', 'boq_indoor', 'boq_outdoor', 'boq_acs', 'tim'],
+    sites.map((s) => [s.sort, s.code, s.name, s.region, s.treg, s.address, s.lat, s.lng,
+      s.boq_indoor, s.boq_outdoor, s.boq_acs, s.team_name])) };
+};
+actions.exportProgressCsv = async (ctx) => {
+  requireRead(ctx.auth);
+  const weights = await getWeights();
+  const sites = await listSites();
+  return { filename: 'progres-mps-sff-tis.csv', csv: toCsv(
+    ['no', 'nama', 'region', 'treg', 'persiapan_%', 'instalasi_%', 'pengujian_%', 'dokumentasi_%', 'progres_berbobot_%'],
+    sites.map((s) => [s.sort, s.name, s.region, s.treg, s.prog_persiapan, s.prog_instalasi,
+      s.prog_pengujian, s.prog_dokumentasi, weightedProgress(s, weights)])) };
+};
+
+actions.teams = async (ctx) => {
+  requireRead(ctx.auth);
+  const r = await q('SELECT * FROM teams ORDER BY name ASC');
+  return { teams: r.rows };
+};
+actions.teamSave = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  const name = cleanStr(ctx.body.name, 120);
+  if (!name) throw new ApiError(400, 'Nama tim wajib diisi.');
+  const vals = [name, cleanStr(ctx.body.leader, 100), cleanStr(ctx.body.phone, 40), cleanStr(ctx.body.notes, 500)];
+  try {
+    if (toInt(ctx.body.id)) {
+      await q('UPDATE teams SET name=$2,leader=$3,phone=$4,notes=$5 WHERE id=$1', [toInt(ctx.body.id), ...vals]);
+      return { id: toInt(ctx.body.id) };
+    }
+    const r = await q('INSERT INTO teams (name,leader,phone,notes) VALUES ($1,$2,$3,$4) RETURNING id', vals);
+    return { id: r.rows[0].id };
+  } catch (e) {
+    if (String(e.message).includes('unique') || e.code === '23505') throw new ApiError(409, 'Nama tim sudah ada.');
+    throw e;
+  }
+};
+actions.teamDelete = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  await q('DELETE FROM teams WHERE id=$1', [toInt(ctx.body.id)]);
+  return { ok: true };
+};
+
+actions.targetSave = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  const label = cleanStr(ctx.body.week_label, 80);
+  const date = validDateOrNull(ctx.body.week_date);
+  if (!label || !date) throw new ApiError(400, 'Label minggu dan tanggal target wajib diisi.');
+  const vals = [label, date, clampPercent(ctx.body.target_percent), cleanStr(ctx.body.notes, 500)];
+  if (toInt(ctx.body.id)) {
+    await q('UPDATE weekly_targets SET week_label=$2,week_date=$3,target_percent=$4,notes=$5 WHERE id=$1',
+      [toInt(ctx.body.id), ...vals]);
+    return { id: toInt(ctx.body.id) };
+  }
+  const r = await q(`INSERT INTO weekly_targets (week_label,week_date,target_percent,notes)
+    VALUES ($1,$2,$3,$4) RETURNING id`, vals);
+  return { id: r.rows[0].id };
+};
+actions.targetDelete = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  await q('DELETE FROM weekly_targets WHERE id=$1', [toInt(ctx.body.id)]);
+  return { ok: true };
+};
+
+actions.weightsUpdate = async (ctx) => {
+  requireRole(ctx.auth, ['Admin']);
+  const w = {
+    persiapan: Number(ctx.body.persiapan), instalasi: Number(ctx.body.instalasi),
+    pengujian: Number(ctx.body.pengujian), dokumentasi: Number(ctx.body.dokumentasi),
+  };
+  if (Object.values(w).some((v) => !Number.isFinite(v) || v < 0)) {
+    throw new ApiError(400, 'Bobot harus berupa angka 0 atau lebih.');
+  }
+  const total = w.persiapan + w.instalasi + w.pengujian + w.dokumentasi;
+  if (Math.abs(total - 100) > 0.001) throw new ApiError(400, `Total bobot harus 100 (sekarang ${total}).`);
+  await q(`INSERT INTO settings (key,value) VALUES ('weights',$1::jsonb)
+    ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [JSON.stringify(w)]);
+  return { weights: w };
+};
+
+actions.users = async (ctx) => {
+  requireRole(ctx.auth, ['Admin']);
+  const r = await q(`SELECT id, username, name, role, active, locked_until, created_at
+    FROM users ORDER BY username ASC`);
+  return { users: r.rows };
+};
+actions.userSave = async (ctx) => {
+  const admin = requireRole(ctx.auth, ['Admin']);
+  const name = cleanStr(ctx.body.name, 100);
+  const role = ROLES.includes(ctx.body.role) ? ctx.body.role : 'Viewer';
+  const active = ctx.body.active !== false;
+  if (!name) throw new ApiError(400, 'Nama wajib diisi.');
+  if (toInt(ctx.body.id)) {
+    const id = toInt(ctx.body.id);
+    if (id === admin.id && (!active || role !== 'Admin')) {
+      throw new ApiError(400, 'Anda tidak dapat menonaktifkan atau menurunkan peran akun sendiri.');
+    }
+    if (ctx.body.password) {
+      const target = await q('SELECT username FROM users WHERE id=$1', [id]);
+      if (!target.rows.length) throw new ApiError(404, 'Pengguna tidak ditemukan.');
+      const err = validatePassword(ctx.body.password, target.rows[0].username);
+      if (err) throw new ApiError(400, err);
+      const { salt, hash } = hashPassword(ctx.body.password);
+      await q(`UPDATE users SET name=$2,role=$3,active=$4,password_hash=$5,salt=$6,
+        failed_attempts=0,locked_until=NULL,updated_at=now() WHERE id=$1`,
+        [id, name, role, active, hash, salt]);
+      await q('DELETE FROM sessions WHERE user_id=$1', [id]);
+    } else {
+      await q('UPDATE users SET name=$2,role=$3,active=$4,updated_at=now() WHERE id=$1', [id, name, role, active]);
+    }
+    return { id };
+  }
+  const username = cleanStr(ctx.body.username, 50).toLowerCase();
+  if (!/^[a-z0-9._-]{3,50}$/.test(username)) throw new ApiError(400, 'Username 3–50 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
+  const err = validatePassword(ctx.body.password, username);
+  if (err) throw new ApiError(400, err);
+  const { salt, hash } = hashPassword(ctx.body.password);
+  try {
+    const r = await q(`INSERT INTO users (username,name,password_hash,salt,role,active)
+      VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [username, name, hash, salt, role, active]);
+    return { id: r.rows[0].id };
+  } catch (e) {
+    if (String(e.message).includes('unique') || e.code === '23505') throw new ApiError(409, 'Username sudah dipakai.');
+    throw e;
+  }
+};
+actions.userDelete = async (ctx) => {
+  const admin = requireRole(ctx.auth, ['Admin']);
+  const id = toInt(ctx.body.id);
+  if (id === admin.id) throw new ApiError(400, 'Anda tidak dapat menghapus akun sendiri.');
+  await q('DELETE FROM users WHERE id=$1', [id]);
+  return { ok: true };
+};
+
+/* ---- dokumen & generator ---- */
+actions.documents = async (ctx) => {
+  requireRead(ctx.auth);
+  const where = []; const params = [];
+  if (toInt(ctx.body.siteId)) { params.push(toInt(ctx.body.siteId)); where.push(`d.site_id=$${params.length}`); }
+  if (CATEGORIES[cleanStr(ctx.body.category, 1)]) { params.push(cleanStr(ctx.body.category, 1)); where.push(`d.category=$${params.length}`); }
+  if (cleanStr(ctx.body.search, 100)) {
+    params.push('%' + cleanStr(ctx.body.search, 100) + '%');
+    where.push(`(d.name ILIKE $${params.length} OR s.name ILIKE $${params.length})`);
+  }
+  const r = await q(`SELECT d.*, s.name AS site_name FROM documents d
+    JOIN sites s ON s.id=d.site_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+    ORDER BY d.created_at DESC LIMIT 500`, params);
+  return {
+    documents: r.rows.map((d) => ({ ...d, size: Number(d.size), category_label: CATEGORIES[d.category] || d.category })),
+    driveConfigured: driveConfigured(), maxFileBytes: MAX_FILE_BYTES,
+  };
+};
+
+function checkUploadPayload(name, base64) {
+  if (!name) throw new ApiError(400, 'Nama berkas wajib ada.');
+  if (!base64 || typeof base64 !== 'string') throw new ApiError(400, 'Isi berkas kosong.');
+  const approxBytes = Math.floor(base64.length * 3 / 4);
+  if (approxBytes > MAX_FILE_BYTES) {
+    throw new ApiError(413, `Berkas terlalu besar. Maksimal ${(MAX_FILE_BYTES / 1048576).toFixed(1).replace('.', ',')} MB per berkas. Perkecil/kompres berkas atau unggah lewat Google Drive langsung lalu catat manual.`);
+  }
+  return approxBytes;
+}
+async function saveDocument(user, site, category, name, mime, base64) {
+  // driveUpload melempar pesan jelas bila Drive belum dihubungkan;
+  // tidak ada fallback simpan ke Vercel/Blob/database.
+  const folderPath = `MPS SFF-TIS/${category} - ${CATEGORIES[category]}/${site.name}`;
+  const up = await driveUpload(name, mime, base64, folderPath);
+  const size = Number(up.size) || Math.floor(base64.length * 3 / 4);
+  const r = await q(`INSERT INTO documents (site_id,category,name,mime,size,drive_file_id,drive_url,uploaded_by)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    [site.id, category, safeFileName(name), cleanStr(mime, 120), size,
+     cleanStr(up.fileId, 200), cleanStr(up.url, 1000), user.username]);
+  return { id: r.rows[0].id, drive_file_id: up.fileId, drive_url: up.url, name: up.name || name, size };
+}
+actions.documentUpload = async (ctx) => {
+  const user = requireRole(ctx.auth, CAN_FIELD);
+  const category = cleanStr(ctx.body.category, 1).toUpperCase();
+  if (!CATEGORIES[category]) throw new ApiError(400, 'Kategori dokumen harus A sampai I.');
+  const site = await getSite(ctx.body.siteId);
+  const name = safeFileName(ctx.body.name);
+  checkUploadPayload(name, ctx.body.base64);
+  const doc = await saveDocument(user, site, category, name, ctx.body.mime, ctx.body.base64);
+  return { document: doc };
+};
+actions.documentDownload = async (ctx) => {
+  requireRead(ctx.auth);
+  const r = await q('SELECT * FROM documents WHERE id=$1', [toInt(ctx.body.id)]);
+  if (!r.rows.length) throw new ApiError(404, 'Dokumen tidak ditemukan.');
+  const d = r.rows[0];
+  if (!d.drive_file_id) throw new ApiError(404, 'Berkas ini tidak memiliki rujukan Google Drive.');
+  const got = await driveCall({ op: 'download', fileId: d.drive_file_id });
+  return { name: got.name || d.name, mime: got.mime || d.mime, base64: got.base64, size: Number(d.size) };
+};
+actions.documentDelete = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  const r = await q('SELECT * FROM documents WHERE id=$1', [toInt(ctx.body.id)]);
+  if (!r.rows.length) throw new ApiError(404, 'Dokumen tidak ditemukan.');
+  const d = r.rows[0];
+  if (d.drive_file_id) await driveCall({ op: 'delete', fileId: d.drive_file_id });
+  await q('DELETE FROM documents WHERE id=$1', [d.id]);
+  return { ok: true };
+};
+
+actions.generateBeritaAcara = async (ctx) => {
+  const user = requireRole(ctx.auth, CAN_FIELD);
+  const site = await getSite(ctx.body.siteId);
+  const weights = await getWeights();
+  const mats = await q('SELECT * FROM materials WHERE site_id=$1 ORDER BY category, name', [site.id]);
+  const title = cleanStr(ctx.body.title, 160) || `Berita Acara Pekerjaan CCTV & ACS — ${site.name}`;
+  const date = validDateOrNull(ctx.body.date) || new Date().toISOString().slice(0, 10);
+  const notes = cleanStr(ctx.body.notes, 2000);
+  const weighted = weightedProgress(site, weights);
+  const matRows = mats.rows.length ? mats.rows.map((m) =>
+    `<tr><td>${escapeHtml(m.name)}</td><td>${escapeHtml(m.category)}</td><td>${m.qty_planned}</td><td>${m.qty_installed}</td><td>${escapeHtml(m.status)}</td></tr>`).join('')
+    : '<tr><td colspan="5">Belum ada data material.</td></tr>';
+  const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<title>${escapeHtml(title)}</title>
+<style>body{font-family:Arial,Helvetica,sans-serif;color:#17202a;margin:40px;line-height:1.55}
+h1{font-size:20px;text-align:center;margin-bottom:4px}.sub{text-align:center;color:#555;margin-bottom:28px}
+table{border-collapse:collapse;width:100%;margin:12px 0 24px}th,td{border:1px solid #999;padding:7px 9px;text-align:left;font-size:14px}
+th{background:#eef2f6}.sign{display:flex;gap:60px;margin-top:56px}.sign div{flex:1}.line{margin-top:72px;border-top:1px solid #333;padding-top:6px}
+@media print{body{margin:18mm}}</style></head><body>
+<h1>${escapeHtml(title)}</h1><div class="sub">MPS SFF-TIS · ${escapeHtml(date)}</div>
+<p>Pada tanggal ${escapeHtml(date)} telah dilaksanakan pencatatan pekerjaan instalasi CCTV &amp; ACS pada site berikut.</p>
+<table><tr><th style="width:32%">Site</th><td>${escapeHtml(site.name)}</td></tr>
+<tr><th>Region / TREG</th><td>${escapeHtml(site.region)} / ${escapeHtml(site.treg)}</td></tr>
+<tr><th>Alamat</th><td>${escapeHtml(site.address || '-')}</td></tr>
+<tr><th>Tim</th><td>${escapeHtml(site.team_name || '-')}</td></tr>
+<tr><th>BOQ</th><td>Indoor ${site.boq_indoor} · Outdoor ${site.boq_outdoor} · ACS ${site.boq_acs}</td></tr>
+<tr><th>Progres</th><td>Persiapan ${site.prog_persiapan}% · Instalasi ${site.prog_instalasi}% · Pengujian ${site.prog_pengujian}% · Dokumentasi ${site.prog_dokumentasi}% · <strong>Berbobot ${weighted}%</strong></td></tr></table>
+<h2 style="font-size:16px">Material</h2>
+<table><tr><th>Nama</th><th>Kategori</th><th>Rencana</th><th>Terpasang</th><th>Status</th></tr>${matRows}</table>
+${notes ? `<h2 style="font-size:16px">Catatan</h2><p>${escapeHtml(notes).replace(/\n/g, '<br>')}</p>` : ''}
+<p>Dokumen ini dibuat otomatis dari aplikasi MPS SFF-TIS oleh ${escapeHtml(user.name)} (${escapeHtml(user.username)}). Periksa kembali sebelum ditandatangani.</p>
+<div class="sign"><div>Pihak pelaksana<div class="line">( nama &amp; tanda tangan )</div></div>
+<div>Pihak penerima<div class="line">( nama &amp; tanda tangan )</div></div></div>
+</body></html>`;
+  const base64 = Buffer.from(html, 'utf8').toString('base64');
+  const fileName = `BA-${site.name.replace(/\s+/g, '-')}-${date}.html`;
+  const doc = await saveDocument(user, site, 'D', fileName, 'text/html', base64);
+  return { document: doc };
+};
+
+actions.generateDataList = async (ctx) => {
+  const user = requireRole(ctx.auth, CAN_FIELD);
+  const weights = await getWeights();
+  let sites = await listSites();
+  if (toInt(ctx.body.siteId)) sites = sites.filter((s) => s.id === toInt(ctx.body.siteId));
+  if (!sites.length) throw new ApiError(404, 'Site tidak ditemukan.');
+  const ids = sites.map((s) => s.id);
+  const mats = await q('SELECT * FROM materials WHERE site_id = ANY($1::int[]) ORDER BY site_id, category, name', [ids]);
+  const bySite = {};
+  mats.rows.forEach((m) => { (bySite[m.site_id] = bySite[m.site_id] || []).push(m); });
+  const rows = [];
+  sites.forEach((s) => {
+    const list = bySite[s.id] || [null];
+    list.forEach((m) => rows.push([
+      s.sort, s.name, s.region, s.treg, s.address, s.boq_indoor, s.boq_outdoor, s.boq_acs,
+      s.prog_persiapan, s.prog_instalasi, s.prog_pengujian, s.prog_dokumentasi,
+      weightedProgress(s, weights),
+      m ? m.name : '', m ? m.category : '', m ? m.qty_planned : '', m ? m.qty_installed : '', m ? m.status : '',
+    ]));
+  });
+  const csv = toCsv(['no', 'site', 'region', 'treg', 'alamat', 'boq_indoor', 'boq_outdoor', 'boq_acs',
+    'persiapan_%', 'instalasi_%', 'pengujian_%', 'dokumentasi_%', 'progres_berbobot_%',
+    'material', 'kategori_material', 'qty_rencana', 'qty_terpasang', 'status_material'], rows);
+  const anchor = sites[0];
+  const date = new Date().toISOString().slice(0, 10);
+  const fileName = sites.length === 1
+    ? `Data-List-${anchor.name.replace(/\s+/g, '-')}-${date}.csv`
+    : `Data-List-Semua-Site-${date}.csv`;
+  const doc = await saveDocument(user, anchor, 'E', fileName, 'text/csv',
+    Buffer.from(csv, 'utf8').toString('base64'));
+  return { document: doc, rows: rows.length };
+};
+
+/* ---- monitoring: progres, material, matriks ---- */
+actions.progressUpdate = async (ctx) => {
+  const user = requireRole(ctx.auth, CAN_FIELD);
+  const site = await getSite(ctx.body.siteId);
+  const next = {
+    prog_persiapan: clampPercent(ctx.body.prog_persiapan),
+    prog_instalasi: clampPercent(ctx.body.prog_instalasi),
+    prog_pengujian: clampPercent(ctx.body.prog_pengujian),
+    prog_dokumentasi: clampPercent(ctx.body.prog_dokumentasi),
+  };
+  const prev = {
+    prog_persiapan: site.prog_persiapan, prog_instalasi: site.prog_instalasi,
+    prog_pengujian: site.prog_pengujian, prog_dokumentasi: site.prog_dokumentasi,
+  };
+  await q(`UPDATE sites SET prog_persiapan=$2,prog_instalasi=$3,prog_pengujian=$4,
+    prog_dokumentasi=$5,updated_at=now() WHERE id=$1`,
+    [site.id, next.prog_persiapan, next.prog_instalasi, next.prog_pengujian, next.prog_dokumentasi]);
+  await q(`INSERT INTO progress_history (site_id,username,old_values,new_values,note)
+    VALUES ($1,$2,$3::jsonb,$4::jsonb,$5)`,
+    [site.id, user.username, JSON.stringify(prev), JSON.stringify(next), cleanStr(ctx.body.note, 500)]);
+  const weights = await getWeights();
+  const updated = await getSite(site.id);
+  return { site: { ...updated, weighted: weightedProgress(updated, weights) } };
+};
+actions.progressHistory = async (ctx) => {
+  requireRead(ctx.auth);
+  const params = []; let where = '';
+  if (toInt(ctx.body.siteId)) { params.push(toInt(ctx.body.siteId)); where = 'WHERE h.site_id=$1'; }
+  const r = await q(`SELECT h.*, s.name AS site_name FROM progress_history h
+    JOIN sites s ON s.id=h.site_id ${where} ORDER BY h.created_at DESC LIMIT 200`, params);
+  return { history: r.rows.map((h) => ({
+    ...h,
+    old_values: typeof h.old_values === 'string' ? JSON.parse(h.old_values) : h.old_values,
+    new_values: typeof h.new_values === 'string' ? JSON.parse(h.new_values) : h.new_values,
+  })) };
+};
+
+actions.materials = async (ctx) => {
+  requireRead(ctx.auth);
+  const params = []; let where = '';
+  if (toInt(ctx.body.siteId)) { params.push(toInt(ctx.body.siteId)); where = 'WHERE m.site_id=$1'; }
+  const r = await q(`SELECT m.*, s.name AS site_name FROM materials m
+    JOIN sites s ON s.id=m.site_id ${where} ORDER BY s.sort, m.category, m.name LIMIT 1000`, params);
+  return { materials: r.rows };
+};
+actions.materialSave = async (ctx) => {
+  const user = requireRole(ctx.auth, CAN_FIELD);
+  const site = await getSite(ctx.body.siteId);
+  const name = cleanStr(ctx.body.name, 160);
+  if (!name) throw new ApiError(400, 'Nama material wajib diisi.');
+  const category = MATERIAL_CATEGORIES.includes(ctx.body.category) ? ctx.body.category : 'Lainnya';
+  const status = MATERIAL_STATUSES.includes(ctx.body.status) ? ctx.body.status : MATERIAL_STATUSES[0];
+  const vals = [site.id, name, category, Math.max(0, toInt(ctx.body.qty_planned)),
+    Math.max(0, toInt(ctx.body.qty_installed)), status, cleanStr(ctx.body.notes, 500), user.username];
+  if (toInt(ctx.body.id)) {
+    await q(`UPDATE materials SET site_id=$2,name=$3,category=$4,qty_planned=$5,qty_installed=$6,
+      status=$7,notes=$8,updated_by=$9,updated_at=now() WHERE id=$1`, [toInt(ctx.body.id), ...vals]);
+    return { id: toInt(ctx.body.id) };
+  }
+  const r = await q(`INSERT INTO materials (site_id,name,category,qty_planned,qty_installed,status,notes,updated_by)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, vals);
+  return { id: r.rows[0].id };
+};
+actions.materialDelete = async (ctx) => {
+  requireRole(ctx.auth, CAN_FIELD);
+  await q('DELETE FROM materials WHERE id=$1', [toInt(ctx.body.id)]);
+  return { ok: true };
+};
+actions.documentMatrix = async (ctx) => {
+  requireRead(ctx.auth);
+  const sites = await listSites();
+  const d = await q(`SELECT site_id, category, COUNT(*)::int AS n FROM documents GROUP BY site_id, category`);
+  const matrix = {};
+  d.rows.forEach((row) => {
+    if (!matrix[row.site_id]) matrix[row.site_id] = {};
+    matrix[row.site_id][row.category] = row.n;
+  });
+  return { sites, matrix, categories: CATEGORIES };
+};
+
+/* ---- snapshot & catatan mingguan ---- */
+actions.snapshotSave = async (ctx) => {
+  const user = requireRole(ctx.auth, CAN_FIELD);
+  const label = cleanStr(ctx.body.week_label, 80);
+  const date = validDateOrNull(ctx.body.week_date);
+  if (!label || !date) throw new ApiError(400, 'Label minggu dan tanggal snapshot wajib diisi.');
+  let actual = ctx.body.actual_percent;
+  if (actual === '' || actual == null) {
+    const weights = await getWeights();
+    const sites = await listSites();
+    actual = sites.length
+      ? Math.round((sites.reduce((a, s) => a + weightedProgress(s, weights), 0) / sites.length) * 100) / 100 : 0;
+  }
+  const vals = [label, date, clampPercent(ctx.body.planned_percent), clampPercent(actual),
+    cleanStr(ctx.body.notes, 1000), user.username];
+  if (toInt(ctx.body.id)) {
+    await q(`UPDATE snapshots SET week_label=$2,week_date=$3,planned_percent=$4,actual_percent=$5,notes=$6 WHERE id=$1`,
+      [toInt(ctx.body.id), ...vals.slice(0, 5)]);
+    return { id: toInt(ctx.body.id) };
+  }
+  const r = await q(`INSERT INTO snapshots (week_label,week_date,planned_percent,actual_percent,notes,created_by)
+    VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, vals);
+  return { id: r.rows[0].id };
+};
+actions.snapshotDelete = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  await q('DELETE FROM snapshots WHERE id=$1', [toInt(ctx.body.id)]);
+  return { ok: true };
+};
+actions.weeklyNoteSave = async (ctx) => {
+  const user = requireRole(ctx.auth, CAN_FIELD);
+  const content = cleanStr(ctx.body.content, 4000);
+  if (!content) throw new ApiError(400, 'Isi catatan wajib diisi.');
+  if (toInt(ctx.body.id)) {
+    await q('UPDATE weekly_notes SET week_label=$2,content=$3 WHERE id=$1',
+      [toInt(ctx.body.id), cleanStr(ctx.body.week_label, 80), content]);
+    return { id: toInt(ctx.body.id) };
+  }
+  const r = await q(`INSERT INTO weekly_notes (week_label,content,created_by) VALUES ($1,$2,$3) RETURNING id`,
+    [cleanStr(ctx.body.week_label, 80), content, user.username]);
+  return { id: r.rows[0].id };
+};
+actions.weeklyNoteDelete = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  await q('DELETE FROM weekly_notes WHERE id=$1', [toInt(ctx.body.id)]);
+  return { ok: true };
+};
+
+/* ---- mode presentasi ---- */
+actions.presentationCreate = async (ctx) => {
+  const user = requireRole(ctx.auth, CAN_MANAGE);
+  const hours = Math.min(24 * 30, Math.max(1, Number(ctx.body.hours) || 24));
+  const code = crypto.randomBytes(9).toString('base64url').replace(/[-_]/g, '').slice(0, 12).toUpperCase();
+  const expires = new Date(Date.now() + hours * 3600 * 1000);
+  const r = await q(`INSERT INTO presentation_codes (code_hash,label,expires_at,created_by)
+    VALUES ($1,$2,$3,$4) RETURNING id, label, expires_at, active, created_at`,
+    [sha256(code), cleanStr(ctx.body.label, 100), expires.toISOString(), user.username]);
+  // Kode asli hanya ditampilkan sekali ini; database hanya menyimpan hash-nya.
+  return { code, presentation: r.rows[0] };
+};
+actions.presentationList = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  const r = await q(`SELECT id,label,expires_at,active,created_by,created_at,last_used_at
+    FROM presentation_codes ORDER BY created_at DESC LIMIT 50`);
+  return { presentations: r.rows };
+};
+actions.presentationDeactivate = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  const id = toInt(ctx.body.id);
+  await q('UPDATE presentation_codes SET active=FALSE WHERE id=$1', [id]);
+  await q('DELETE FROM sessions WHERE presentation_id=$1', [id]);
+  return { ok: true };
+};
+actions.presentationLogin = async (ctx) => {
+  const code = cleanStr(ctx.body.code, 40).toUpperCase();
+  const r = await q('SELECT * FROM presentation_codes WHERE code_hash=$1', [sha256(code)]);
+  if (!r.rows.length || !r.rows[0].active || new Date(r.rows[0].expires_at).getTime() < Date.now()) {
+    throw new ApiError(401, 'Kode presentasi tidak berlaku atau sudah kedaluwarsa.');
+  }
+  await q('UPDATE presentation_codes SET last_used_at=now() WHERE id=$1', [r.rows[0].id]);
+  await createSession(ctx.res, ctx.req, null, 'presentation', r.rows[0].id);
+  return { presentation: true, expires_at: r.rows[0].expires_at };
+};
+
+/* ---- timeplan ---- */
+function normalizeTask(t) {
+  return {
+    ...t, progress: Number(t.progress) || 0,
+    planned_start: dateStr(t.planned_start), planned_end: dateStr(t.planned_end),
+    actual_start: dateStr(t.actual_start), actual_end: dateStr(t.actual_end),
+  };
+}
+actions.tasks = async (ctx) => {
+  requireRead(ctx.auth);
+  const r = await q(`SELECT t.*, s.name AS site_name, tm.name AS team_name FROM tasks t
+    LEFT JOIN sites s ON s.id=t.site_id LEFT JOIN teams tm ON tm.id=t.team_id
+    ORDER BY t.planned_start ASC NULLS LAST, t.id ASC LIMIT 1000`);
+  return { tasks: r.rows.map(normalizeTask) };
+};
+actions.taskSave = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  const title = cleanStr(ctx.body.title, 200);
+  if (!title) throw new ApiError(400, 'Judul tugas wajib diisi.');
+  const vals = [
+    toInt(ctx.body.site_id) || null, toInt(ctx.body.team_id) || null, title,
+    cleanStr(ctx.body.phase, 80), validDateOrNull(ctx.body.planned_start),
+    validDateOrNull(ctx.body.planned_end), validDateOrNull(ctx.body.actual_start),
+    validDateOrNull(ctx.body.actual_end), clampPercent(ctx.body.progress),
+    cleanStr(ctx.body.notes, 1000),
+  ];
+  if (vals[4] && vals[5] && vals[5] < vals[4]) throw new ApiError(400, 'Tanggal rencana selesai tidak boleh sebelum mulai.');
+  if (toInt(ctx.body.id)) {
+    await q(`UPDATE tasks SET site_id=$2,team_id=$3,title=$4,phase=$5,planned_start=$6,planned_end=$7,
+      actual_start=$8,actual_end=$9,progress=$10,notes=$11,updated_at=now() WHERE id=$1`,
+      [toInt(ctx.body.id), ...vals]);
+    return { id: toInt(ctx.body.id) };
+  }
+  const r = await q(`INSERT INTO tasks (site_id,team_id,title,phase,planned_start,planned_end,
+    actual_start,actual_end,progress,notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, vals);
+  return { id: r.rows[0].id };
+};
+actions.taskDelete = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  await q('DELETE FROM tasks WHERE id=$1', [toInt(ctx.body.id)]);
+  return { ok: true };
+};
+actions.exportTasksCsv = async (ctx) => {
+  requireRead(ctx.auth);
+  const { tasks } = await actions.tasks(ctx);
+  return { filename: 'timeplan-mps-sff-tis.csv', csv: toCsv(
+    ['tugas', 'site', 'tim', 'fase', 'rencana_mulai', 'rencana_selesai', 'aktual_mulai', 'aktual_selesai', 'progres_%', 'catatan'],
+    tasks.map((t) => [t.title, t.site_name || '', t.team_name || '', t.phase, t.planned_start,
+      t.planned_end, t.actual_start, t.actual_end, t.progress, t.notes])) };
+};
+
+/* ---------------- handler ---------------- */
+async function readBody(req) {
+  if (req.body && typeof req.body === 'object') return req.body;
+  if (typeof req.body === 'string' && req.body) return JSON.parse(req.body);
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const raw = Buffer.concat(chunks).toString('utf8');
+  return raw ? JSON.parse(raw) : {};
+}
+function sendJson(res, status, obj) {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(obj));
+}
+async function handler(req, res) {
+  try {
+    if (req.method !== 'POST') {
+      return sendJson(res, 405, { error: 'Gunakan POST dengan JSON {action, ...}.' });
+    }
+    if (!process.env.DATABASE_URL && !sqlClient) {
+      return sendJson(res, 503, {
+        error: 'DATABASE_URL belum diset di Environment Variables Vercel. Administrator perlu menghubungkan database PostgreSQL (Neon) terlebih dahulu.',
+      });
+    }
+    const body = await readBody(req);
+    const action = cleanStr(body.action, 60);
+    if (!actions[action]) return sendJson(res, 400, { error: 'Action tidak dikenal.' });
+    await ensureSchema();
+    const auth = await getAuth(req);
+    const result = await actions[action]({ req, res, body, auth });
+    return sendJson(res, 200, result || { ok: true });
+  } catch (e) {
+    if (e instanceof ApiError) return sendJson(res, e.status, { error: e.message });
+    // Jangan log isi permintaan (bisa berisi password/secret); cukup pesan error server.
+    console.error('MPS API error:', e && e.message ? e.message : 'unknown');
+    return sendJson(res, 500, { error: 'Terjadi kesalahan di server. Coba lagi; bila berlanjut hubungi administrator.' });
+  }
+}
+module.exports = handler;
+// Untuk uji lokal saja (tidak dipakai di produksi).
+module.exports._test = {
+  SEED_SITES, weightedProgress, validatePassword, parseCsv, toCsv, clampPercent,
+  hashPassword, verifyPassword, CATEGORIES, DEFAULT_WEIGHTS, MAX_FILE_BYTES,
+  DRIVE_NOT_CONNECTED, actions,
+  setSql(p) { sqlClient = p; schemaReady = null; },
+};

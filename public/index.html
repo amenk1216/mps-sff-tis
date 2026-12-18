@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MPS SFF-TIS — Manajemen Proyek CCTV &amp; ACS</title>
+<style>
+:root{--bg:#eef2f5;--card:#fff;--ink:#17242e;--muted:#5d6d7a;--line:#d7e0e7;
+--brand:#0b5563;--brand2:#0e7490;--accent:#d97706;--ok:#15803d;--bad:#b91c1c;--warn:#b45309;
+--radius:12px;--shadow:0 1px 3px rgba(16,42,54,.10)}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45}
+a{color:var(--brand2)}button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;width:100%}
+input[type=range]{padding:0}label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin:0 0 4px}
+.btn{display:inline-block;border:1px solid var(--brand);background:var(--brand);color:#fff;border-radius:8px;padding:9px 16px;font-weight:600;text-decoration:none}
+.btn:hover{background:var(--brand2)}.btn.secondary{background:#fff;color:var(--brand)}
+.btn.danger{background:#fff;color:var(--bad);border-color:var(--bad)}
+.btn.small{padding:5px 10px;font-size:13px}.btn:disabled{opacity:.55;cursor:not-allowed}
+header.top{background:linear-gradient(120deg,#083c46,#0b5563 55%,#0e7490);color:#fff;padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header.top h1{font-size:19px;margin:0}header.top .sub{font-size:13px;opacity:.88}
+.userbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;background:#e0f2f7;color:var(--brand);font-size:12px;font-weight:700}
+.badge.amber{background:#fef3c7;color:var(--warn)}.badge.green{background:#dcfce7;color:var(--ok)}
+.badge.red{background:#fee2e2;color:var(--bad)}.badge.grey{background:#e5e7eb;color:#374151}
+nav.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px 0;max-width:1280px;margin:0 auto}
+nav.tabs button{border:1px solid var(--line);background:#fff;border-bottom:none;border-radius:10px 10px 0 0;padding:10px 16px;font-weight:600;color:var(--muted)}
+nav.tabs button.active{background:var(--card);color:var(--brand);box-shadow:var(--shadow)}
+main{max-width:1280px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:17px}.card h3{margin:14px 0 8px;font-size:15px}
+.grid{display:grid;gap:14px}.grid.kpi{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.kpi .num{font-size:30px;font-weight:800;color:var(--brand)}.kpi .lbl{color:var(--muted);font-size:13px;font-weight:600}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:10px}
+.form-grid .wide{grid-column:span 2}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+th{background:#f3f7f9;font-size:13px;color:var(--muted)}
+.table-wrap{overflow-x:auto}
+.bar{height:14px;background:#e5edf1;border-radius:999px;overflow:hidden;min-width:90px}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--brand2),#14b8a6)}
+.bar.amber>i{background:linear-gradient(90deg,var(--accent),#f59e0b)}
+.muted{color:var(--muted);font-size:13px}.err{background:#fee2e2;border:1px solid #fecaca;color:var(--bad);padding:10px 12px;border-radius:8px;margin-bottom:12px}
+.okbox{background:#dcfce7;border:1px solid #bbf7d0;color:#14532d;padding:10px 12px;border-radius:8px;margin-bottom:12px}
+.warnbox{background:#fef3c7;border:1px solid #fde68a;color:#78350f;padding:10px 12px;border-radius:8px;margin-bottom:12px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#102a36;color:#fff;padding:11px 18px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);display:none;z-index:60;max-width:92vw;text-align:center}
+.auth-wrap{max-width:440px;margin:6vh auto;padding:0 14px}
+.auth-wrap .logo{text-align:center;margin-bottom:16px}.auth-wrap .logo h1{margin:0;font-size:26px;color:var(--brand)}
+.matrix td{text-align:center}.matrix td.filled{background:#dcfce7;font-weight:700}.matrix td.empty{background:#f9fafb;color:var(--muted)}
+.gantt-row{display:grid;grid-template-columns:210px 1fr;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.gantt-track{position:relative;height:30px;background:#f3f7f9;border-radius:6px}
+.gantt-bar{position:absolute;height:12px;border-radius:6px;background:#a5d8e6;border:1px solid var(--brand2)}
+.gantt-bar.actual{top:16px;height:10px;background:var(--brand)}
+.gantt-today{position:absolute;top:0;bottom:0;width:2px;background:var(--bad)}
+.modal{position:fixed;inset:0;background:rgba(10,25,34,.62);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal .box{background:#fff;border-radius:14px;max-width:920px;width:100%;max-height:90vh;overflow:auto;padding:18px}
+.modal img,.modal iframe{max-width:100%;width:100%;border:0}
+.slider-row{display:grid;grid-template-columns:130px 1fr 76px;gap:10px;align-items:center;margin-bottom:10px}
+.flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.spacer{flex:1}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:18px}
+@media(max-width:640px){.gantt-row{grid-template-columns:1fr}.slider-row{grid-template-columns:96px 1fr 64px}
+header.top h1{font-size:16px}main{padding:10px}.card{padding:12px}}
+</style>
+</head>
+<body>
+<div id="root"><main><div class="card">Memuat aplikasi…</div></main></div>
+<div id="toast" role="status"></div>
+<div class="modal" id="modal"><div class="box" id="modal-box"></div></div>
+<script>
+'use strict';
+/* ================= MPS SFF-TIS SPA ================= */
+var state = {
+  boot: null, user: null, presentation: false, view: 'dashboard',
+  dash: null, sites: [], teams: [], weights: null,
+  dashRegion: '', dashSite: '', monSite: '', docSite: '', docCat: '', docSearch: '',
+  editing: {}, lastPresentationCode: '',
+};
+var CATS = {A:'Survey & Desain',B:'Material & Pengiriman',C:'Instalasi',D:'Berita Acara',
+  E:'Data List',F:'Layout ABD',G:'Foto Instalasi',H:'Pengujian & Commissioning',I:'Serah Terima & Lainnya'};
+var MAT_STATUSES = ['Belum datang','Dalam pengiriman','Tiba di site','Terpasang','Teruji'];
+var PHASES = ['Persiapan','Instalasi','Pengujian','Dokumentasi'];
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function $(id){return document.getElementById(id);}
+function fmtNum(n){return Number(n||0).toLocaleString('id-ID');}
+function fmtPct(n){return (Math.round(Number(n||0)*100)/100).toLocaleString('id-ID')+'%';}
+function fmtSize(b){b=Number(b||0);if(b<1024)return b+' B';if(b<1048576)return (b/1024).toFixed(1).replace('.',',')+' KB';
+  return (b/1048576).toFixed(2).replace('.',',')+' MB';}
+function fmtDate(v){if(!v)return '-';var d=new Date(v);if(isNaN(d))return esc(v);
+  return d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});}
+function fmtDateTime(v){if(!v)return '-';var d=new Date(v);if(isNaN(d))return esc(v);
+  return d.toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});}
+function toast(msg){var t=$('toast');t.textContent=msg;t.style.display='block';
+  clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none';},4200);}
+function role(){return state.user?state.user.role:(state.presentation?'Viewer':'');}
+function canField(){return ['Admin','PM','Lapangan'].indexOf(role())>=0;}
+function canManage(){return ['Admin','PM'].indexOf(role())>=0;}
+function isAdmin(){return role()==='Admin';}
+
+function api(action, payload){
+  var body = Object.assign({action:action}, payload||{});
+  return fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+    credentials:'same-origin',body:JSON.stringify(body)})
+  .then(function(r){return r.json().catch(function(){return {error:'Respons server tidak terbaca.'};})
+    .then(function(data){ if(!r.ok) throw new Error(data.error||('Kesalahan '+r.status)); return data; });});
+}
+function downloadCsv(filename, csv){
+  var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+}
+function siteOptions(selected, includeAll){
+  var h = includeAll ? '<option value="">Semua site</option>' : '';
+  state.sites.forEach(function(s){
+    h += '<option value="'+s.id+'"'+(String(selected)===String(s.id)?' selected':'')+'>'+
+      esc(s.sort+'. '+s.name+' ('+s.region+')')+'</option>';
+  });
+  return h;
+}
+function teamOptions(selected){
+  var h='<option value="">— tanpa tim —</option>';
+  state.teams.forEach(function(t){
+    h+='<option value="'+t.id+'"'+(String(selected)===String(t.id)?' selected':'')+'>'+esc(t.name)+'</option>';
+  });
+  return h;
+}
+
+/* ================= autentikasi ================= */
+function renderAuth(error){
+  var needsSetup = state.boot && state.boot.needsSetup;
+  var h = '<div class="auth-wrap"><div class="logo"><h1>MPS SFF-TIS</h1>'+
+    '<div class="muted">Manajemen proyek CCTV &amp; ACS</div></div><div class="card">';
+  if(error) h += '<div class="err">'+esc(error)+'</div>';
+  if(needsSetup){
+    h += '<h2>Buat akun Administrator pertama</h2>'+
+    '<p class="muted">Belum ada pengguna. Buat akun Admin pertama untuk memulai. '+
+    'Password minimal 12 karakter dan tidak boleh password yang umum dipakai.</p>'+
+    '<form id="setup-form"><label>Nama lengkap</label><input name="name" required autocomplete="name">'+
+    '<label style="margin-top:10px">Username</label><input name="username" required autocomplete="username" placeholder="mis. admin">'+
+    '<label style="margin-top:10px">Password (min. 12 karakter)</label><input name="password" type="password" required minlength="12" autocomplete="new-password">'+
+    '<label style="margin-top:10px">Ulangi password</label><input name="password2" type="password" required minlength="12" autocomplete="new-password">'+
+    '<p><button class="btn" style="width:100%">Buat Administrator &amp; Masuk</button></p></form>';
+  } else {
+    h += '<h2>Masuk</h2><form id="login-form">'+
+    '<label>Username</label><input name="username" required autocomplete="username">'+
+    '<label style="margin-top:10px">Password</label><input name="password" type="password" required autocomplete="current-password">'+
+    '<p><button class="btn" style="width:100%">Masuk</button></p></form>'+
+    '<hr style="border:none;border-top:1px solid var(--line);margin:18px 0">'+
+    '<h3 style="margin-top:0">Mode presentasi</h3>'+
+    '<p class="muted">Punya kode presentasi? Buka dashboard read-only tanpa login.</p>'+
+    '<form id="pres-form"><label>Kode presentasi</label><input name="code" required placeholder="Kode dari Admin/PM">'+
+    '<p><button class="btn secondary" style="width:100%">Buka Dashboard Presentasi</button></p></form>';
+  }
+  h += '</div><footer>MPS SFF-TIS</footer></div>';
+  $('root').innerHTML = h;
+  var sf=$('setup-form');
+  if(sf) sf.addEventListener('submit',function(ev){ev.preventDefault();
+    var f=new FormData(sf);
+    if(f.get('password')!==f.get('password2')){renderAuth('Password dan ulangannya tidak sama.');return;}
+    api('setupAdmin',{name:f.get('name'),username:f.get('username'),password:f.get('password')})
+      .then(function(r){state.user=r.user;state.boot.needsSetup=false;enterApp();})
+      .catch(function(e){renderAuth(e.message);});
+  });
+  var lf=$('login-form');
+  if(lf) lf.addEventListener('submit',function(ev){ev.preventDefault();
+    var f=new FormData(lf);
+    api('login',{username:f.get('username'),password:f.get('password')})
+      .then(function(r){state.user=r.user;enterApp();})
+      .catch(function(e){renderAuth(e.message);});
+  });
+  var pf=$('pres-form');
+  if(pf) pf.addEventListener('submit',function(ev){ev.preventDefault();
+    var f=new FormData(pf);
+    api('presentationLogin',{code:f.get('code')})
+      .then(function(){state.presentation=true;state.view='dashboard';enterApp();})
+      .catch(function(e){renderAuth(e.message);});
+  });
+}
+
+function renderShell(content){
+  var tabs=[['dashboard','Dashboard'],['monitoring','Monitoring'],['dokumen','Dokumen'],
+    ['timeplan','Timeplan'],['masterdata','Masterdata']];
+  if(state.presentation) tabs=[['dashboard','Dashboard']];
+  var h='<header class="top"><div><h1>MPS SFF-TIS</h1>'+
+    '<div class="sub">Manajemen proyek CCTV &amp; ACS — Tahap 1</div></div><div class="userbox">';
+  if(state.presentation){
+    h+='<span class="badge amber">Mode presentasi (read-only)</span>'+
+       '<button class="btn secondary small" onclick="App.logout()">Keluar</button>';
+  } else if(state.user){
+    h+='<span>'+esc(state.user.name)+' ('+esc(state.user.username)+')</span>'+
+       '<span class="badge">'+esc(state.user.role)+'</span>'+
+       '<button class="btn secondary small" onclick="App.changePassword()">Ganti password</button>'+
+       '<button class="btn secondary small" onclick="App.logout()">Keluar</button>';
+  }
+  h+='</div></header><nav class="tabs">';
+  tabs.forEach(function(t){
+    h+='<button class="'+(state.view===t[0]?'active':'')+'" onclick="App.go(\''+t[0]+'\')">'+t[1]+'</button>';
+  });
+  h+='</nav><main>'+content+'</main><footer>MPS SFF-TIS · Berkas tersimpan di Google Drive administrator</footer>';
+  $('root').innerHTML=h;
+}
+function loading(){renderShell('<div class="card">Memuat data…</div>');}
+function showError(e){renderShell('<div class="card"><div class="err">'+esc(e.message||e)+'</div>'+
+  '<button class="btn secondary" onclick="App.go(state.view)">Coba lagi</button></div>');}
+
+/* ================= dashboard ================= */
+function sCurveSvg(targets, snapshots){
+  var pts=[];
+  targets.forEach(function(t){pts.push({d:t.week_date,label:t.week_label,plan:t.target_percent,act:null});});
+  snapshots.forEach(function(s){
+    var found=null;
+    pts.forEach(function(p){if(p.d===s.week_date)found=p;});
+    if(found){found.act=s.actual_percent; if(found.plan==null)found.plan=s.planned_percent;}
+    else pts.push({d:s.week_date,label:s.week_label,plan:s.planned_percent,act:s.actual_percent});
+  });
+  pts.sort(function(a,b){return a.d<b.d?-1:1;});
+  if(!pts.length) return '<p class="muted">Belum ada target mingguan/snapshot. '+
+    (canManage()?'Tambahkan target di Masterdata, lalu simpan snapshot mingguan di bawah.':'')+'</p>';
+  var W=760,H=300,pl=46,pr=16,pt=16,pb=44,iw=W-pl-pr,ih=H-pt-pb;
+  var times=pts.map(function(p){return new Date(p.d).getTime();});
+  var minT=Math.min.apply(null,times),maxT=Math.max.apply(null,times);
+  if(minT===maxT){minT-=86400000*3;maxT+=86400000*3;}
+  function X(t){return pl+((t-minT)/(maxT-minT))*iw;}
+  function Y(v){return pt+ih-(Math.min(100,Math.max(0,v))/100)*ih;}
+  var h='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto" role="img" aria-label="Kurva S target vs aktual">';
+  [0,25,50,75,100].forEach(function(v){
+    h+='<line x1="'+pl+'" y1="'+Y(v)+'" x2="'+(W-pr)+'" y2="'+Y(v)+'" stroke="#d7e0e7"/>'+
+       '<text x="'+(pl-6)+'" y="'+(Y(v)+4)+'" font-size="11" fill="#5d6d7a" text-anchor="end">'+v+'%</text>';
+  });
+  function line(key,color,dash){
+    var seg=pts.filter(function(p){return p[key]!=null;});
+    if(!seg.length)return '';
+    var d=seg.map(function(p,i){return (i?'L':'M')+X(new Date(p.d).getTime()).toFixed(1)+' '+Y(p[key]).toFixed(1);}).join(' ');
+    var s='<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2.5"'+(dash?' stroke-dasharray="6 4"':'')+'/>';
+    seg.forEach(function(p){
+      s+='<circle cx="'+X(new Date(p.d).getTime())+'" cy="'+Y(p[key])+'" r="4" fill="'+color+'"><title>'+
+        esc(p.label)+' · '+fmtDate(p.d)+' · '+fmtPct(p[key])+'</title></circle>';
+    });
+    return s;
+  }
+  h+=line('plan','#d97706',true)+line('act','#0b5563',false);
+  pts.forEach(function(p){
+    h+='<text x="'+X(new Date(p.d).getTime())+'" y="'+(H-24)+'" font-size="10" fill="#5d6d7a" text-anchor="middle">'+
+      esc(p.label)+'</text><text x="'+X(new Date(p.d).getTime())+'" y="'+(H-10)+'" font-size="10" fill="#5d6d7a" text-anchor="middle">'+
+      esc(fmtDate(p.d))+'</text>';
+  });
+  h+='</svg><div class="flex"><span class="badge amber">- - Target/rencana</span>'+
+     '<span class="badge">— Aktual (snapshot)</span></div>';
+  return h;
+}
+function mapSvg(sites){
+  var withCoord=sites.filter(function(s){return s.lat!=null&&s.lng!=null;});
+  // Peta Indonesia kasar (poligon sederhana, tanpa tile CDN).
+  function X(lng){return ((lng-94)/(142-94))*760;}
+  function Y(lat){return ((7-lat)/(7-(-12)))*300;}
+  function poly(coords,fill){
+    return '<polygon points="'+coords.map(function(c){return X(c[0]).toFixed(0)+','+Y(c[1]).toFixed(0);}).join(' ')+
+      '" fill="'+fill+'" stroke="#9fc3cf" stroke-width="1"/>';
+  }
+  var h='<svg viewBox="0 0 760 300" style="width:100%;height:auto;background:#eaf4f8;border-radius:10px" role="img" aria-label="Peta site Indonesia">';
+  h+=poly([[95,5.5],[99,2],[103,-3],[106,-6],[104,-5.5],[100,0],[96,4]],'#cfe6d8');           // Sumatera
+  h+=poly([[105.5,-6],[114,-6.8],[114.5,-8.5],[106,-7.8]],'#cfe6d8');                          // Jawa
+  h+=poly([[109,1],[113,4.5],[119,1],[117,-3.5],[110,-3]],'#cfe6d8');                          // Kalimantan
+  h+=poly([[119,-0.5],[120.5,1.3],[121,-1],[123,-0.5],[120.5,-5.5],[119,-3]],'#cfe6d8');        // Sulawesi
+  h+=poly([[131,-1],[136,-2],[141,-3],[141,-8],[136,-7],[132,-4]],'#cfe6d8');                  // Papua
+  h+=poly([[114.5,-8.2],[119,-8.5],[119,-9.5],[115,-9]],'#cfe6d8');                            // Bali-Nusra kasar
+  withCoord.forEach(function(s){
+    h+='<circle cx="'+X(s.lng)+'" cy="'+Y(s.lat)+'" r="6" fill="#d97706" stroke="#fff" stroke-width="2"><title>'+
+      esc(s.name)+' · '+fmtPct(s.weighted)+'</title></circle>'+
+      '<text x="'+(X(s.lng)+8)+'" y="'+(Y(s.lat)+4)+'" font-size="10" fill="#17242e">'+esc(s.name.replace('STO ',''))+'</text>';
+  });
+  h+='</svg>';
+  if(!withCoord.length) h+='<p class="muted">Koordinat site belum diisi. Isi latitude/longitude di Masterdata agar titik site muncul di peta. Daftar per region di bawah tetap menampilkan semua site.</p>';
+  return h;
+}
+function renderDashboard(){
+  var d=state.dash,k=d.kpi;
+  var h='';
+  if(!state.boot.driveConfigured && !state.presentation){
+    h+='<div class="warnbox"><strong>Penyimpanan Google Drive belum dihubungkan administrator.</strong> '+
+      'Upload dan generator dokumen belum bisa dipakai sampai DRIVE_WEBHOOK_URL &amp; DRIVE_SECRET dipasang (lihat README).</div>';
+  }
+  h+='<div class="card"><div class="flex"><h2 style="margin:0">Dashboard</h2><span class="spacer"></span>'+
+    '<div style="min-width:180px"><label>Filter region</label><select id="f-region" onchange="App.dashFilter()">'+
+    '<option value="">Semua region</option>'+
+    d.regions.map(function(r){return '<option'+(state.dashRegion===r?' selected':'')+'>'+esc(r)+'</option>';}).join('')+
+    '</select></div><div style="min-width:220px"><label>Filter site</label>'+
+    '<select id="f-site" onchange="App.dashFilter()">'+siteOptions(state.dashSite,true)+'</select></div></div></div>';
+
+  h+='<div class="grid kpi">'+
+    '<div class="card kpi"><div class="lbl">Total site</div><div class="num">'+fmtNum(k.totalSites)+'</div>'+
+      '<div class="muted">site Tahap 1'+(state.dashRegion||state.dashSite?' (sesuai filter)':'')+'</div></div>'+
+    '<div class="card kpi"><div class="lbl">Progres keseluruhan (berbobot)</div><div class="num">'+fmtPct(k.overallProgress)+'</div>'+
+      '<div class="bar"><i style="width:'+Math.min(100,k.overallProgress)+'%"></i></div>'+
+      '<div class="muted">Bobot: Persiapan '+d.weights.persiapan+' · Instalasi '+d.weights.instalasi+
+      ' · Pengujian '+d.weights.pengujian+' · Dokumentasi '+d.weights.dokumentasi+'</div></div>'+
+    '<div class="card kpi"><div class="lbl">Material terpasang</div><div class="num">'+fmtNum(k.materialInstalled)+
+      ' <span style="font-size:16px;color:var(--muted)">/ '+fmtNum(k.materialPlanned)+'</span></div>'+
+      '<div class="muted">'+(k.materialPlanned?fmtPct(k.materialInstalled/k.materialPlanned*100)+' dari rencana':'Belum ada data material')+'</div></div>'+
+    '<div class="card kpi"><div class="lbl">Kelengkapan dokumen</div><div class="num">'+fmtPct(k.docPercent)+'</div>'+
+      '<div class="bar amber"><i style="width:'+Math.min(100,k.docPercent)+'%"></i></div>'+
+      '<div class="muted">'+fmtNum(k.docFilled)+' dari '+fmtNum(k.docTotal)+' slot (site × kategori A–I)</div></div></div>';
+
+  h+='<div class="grid two"><div class="card"><h2>Kurva S — target vs aktual</h2>'+sCurveSvg(d.targets,d.snapshots)+'</div>';
+  h+='<div class="card"><h2>Progres per region</h2>';
+  if(!d.regionProgress.length)h+='<p class="muted">Tidak ada site pada filter ini.</p>';
+  d.regionProgress.forEach(function(r){
+    h+='<div style="margin-bottom:12px"><div class="flex"><strong>'+esc(r.region)+'</strong>'+
+      '<span class="muted">'+r.count+' site</span><span class="spacer"></span><strong>'+fmtPct(r.progress)+'</strong></div>'+
+      '<div class="bar"><i style="width:'+Math.min(100,r.progress)+'%"></i></div></div>';
+  });
+  h+='</div></div>';
+
+  h+='<div class="card"><h2>Peta site</h2>'+mapSvg(d.sites)+'<h3>Daftar site per region</h3>';
+  var byRegion={};
+  d.sites.forEach(function(s){(byRegion[s.region]=byRegion[s.region]||[]).push(s);});
+  Object.keys(byRegion).forEach(function(region){
+    h+='<h3>'+esc(region)+'</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">';
+    byRegion[region].forEach(function(s){
+      h+='<div style="border:1px solid var(--line);border-radius:10px;padding:10px">'+
+        '<strong>'+s.sort+'. '+esc(s.name)+'</strong> <span class="badge grey">TREG '+esc(s.treg)+'</span>'+
+        '<div class="muted">'+esc(s.team_name||'Tim belum ditentukan')+' · BOQ '+s.boq_indoor+'/'+s.boq_outdoor+'/'+s.boq_acs+'</div>'+
+        '<div class="flex" style="margin-top:6px"><div class="bar" style="flex:1"><i style="width:'+Math.min(100,s.weighted)+'%"></i></div>'+
+        '<strong>'+fmtPct(s.weighted)+'</strong></div></div>';
+    });
+    h+='</div>';
+  });
+  h+='</div>';
+
+  // Foto instalasi & layout ABD
+  h+='<div class="card"><h2>Foto instalasi (G) &amp; Layout ABD (F)</h2>';
+  if(!d.mediaDocs.length)h+='<p class="muted">Belum ada berkas kategori F/G pada filter ini. Unggah lewat menu Dokumen.</p>';
+  else{
+    h+='<div class="table-wrap"><table><tr><th>Berkas</th><th>Site</th><th>Kategori</th><th>Tanggal</th><th></th></tr>';
+    d.mediaDocs.forEach(function(doc){
+      h+='<tr><td>'+esc(doc.name)+'</td><td>'+esc(doc.site_name)+'</td><td><span class="badge">'+
+        esc(doc.category)+' · '+esc(CATS[doc.category]||'')+'</span></td><td>'+fmtDate(doc.created_at)+'</td>'+
+        '<td class="flex"><button class="btn secondary small" onclick="App.previewDoc('+doc.id+')">Pratinjau</button>'+
+        (doc.drive_url?'<a class="btn secondary small" target="_blank" rel="noopener" href="'+esc(doc.drive_url)+'">Drive</a>':'')+
+        '</td></tr>';
+    });
+    h+='</table></div>';
+  }
+  h+='</div>';
+
+  // Snapshot + catatan mingguan
+  h+='<div class="grid two"><div class="card"><h2>Snapshot mingguan</h2>';
+  if(canField()){
+    h+='<form id="snap-form"><div class="form-grid">'+
+      '<div><label>Label minggu</label><input name="week_label" required placeholder="mis. Minggu 3"></div>'+
+      '<div><label>Tanggal</label><input name="week_date" type="date" required value="'+new Date().toISOString().slice(0,10)+'"></div>'+
+      '<div><label>Rencana %</label><input name="planned_percent" type="number" min="0" max="100" step="0.01" value="0"></div>'+
+      '<div><label>Aktual % (kosong = progres saat ini)</label><input name="actual_percent" type="number" min="0" max="100" step="0.01" placeholder="'+k.overallProgress+'"></div>'+
+      '<div class="wide"><label>Catatan</label><input name="notes"></div></div>'+
+      '<button class="btn small">Simpan snapshot</button></form>';
+  }
+  if(d.snapshots.length){
+    h+='<div class="table-wrap"><table><tr><th>Minggu</th><th>Tanggal</th><th>Rencana</th><th>Aktual</th><th>Selisih</th>'+(canManage()?'<th></th>':'')+'</tr>';
+    d.snapshots.slice().reverse().forEach(function(s){
+      var diff=Math.round((s.actual_percent-s.planned_percent)*100)/100;
+      h+='<tr><td>'+esc(s.week_label)+'</td><td>'+fmtDate(s.week_date)+'</td><td>'+fmtPct(s.planned_percent)+
+        '</td><td>'+fmtPct(s.actual_percent)+'</td><td><span class="badge '+(diff>=0?'green':'red')+'">'+
+        (diff>=0?'+':'')+fmtPct(diff)+'</span></td>'+
+        (canManage()?'<td><button class="btn danger small" onclick="App.deleteSnapshot('+s.id+')">Hapus</button></td>':'')+'</tr>';
+    });
+    h+='</table></div>';
+  } else h+='<p class="muted">Belum ada snapshot.</p>';
+  h+='</div><div class="card"><h2>Catatan mingguan</h2>';
+  if(canField()){
+    h+='<form id="note-form"><div class="form-grid"><div><label>Label minggu</label>'+
+      '<input name="week_label" placeholder="mis. Minggu 3"></div>'+
+      '<div class="wide"><label>Catatan</label><textarea name="content" rows="3" required></textarea></div></div>'+
+      '<button class="btn small">Tambah catatan</button></form>';
+  }
+  if(d.notes.length){
+    d.notes.forEach(function(n){
+      h+='<div style="border-bottom:1px solid var(--line);padding:9px 0"><div class="flex">'+
+        '<strong>'+esc(n.week_label||'Catatan')+'</strong><span class="muted">'+fmtDateTime(n.created_at)+
+        ' · '+esc(n.created_by)+'</span><span class="spacer"></span>'+
+        (canManage()?'<button class="btn danger small" onclick="App.deleteNote('+n.id+')">Hapus</button>':'')+
+        '</div><div>'+esc(n.content).replace(/\n/g,'<br>')+'</div></div>';
+    });
+  } else h+='<p class="muted">Belum ada catatan mingguan.</p>';
+  h+='</div></div>';
+
+  if(canManage()){
+    h+='<div class="card"><h2>Mode presentasi</h2>'+
+      '<p class="muted">Buat kode read-only berkedaluwarsa agar pihak lain bisa membuka dashboard tanpa login. '+
+      'Kode hanya ditampilkan sekali; simpan/bagikan dengan aman. Kode bisa dinonaktifkan kapan saja.</p>';
+    if(state.lastPresentationCode){
+      var link=location.origin+location.pathname+'?present='+encodeURIComponent(state.lastPresentationCode);
+      h+='<div class="okbox">Kode baru: <strong style="font-size:18px">'+esc(state.lastPresentationCode)+'</strong><br>'+
+        'Tautan: <a href="'+esc(link)+'">'+esc(link)+'</a></div>';
+    }
+    h+='<form id="pres-create"><div class="form-grid">'+
+      '<div><label>Label</label><input name="label" placeholder="mis. Rapat mingguan"></div>'+
+      '<div><label>Berlaku (jam)</label><input name="hours" type="number" min="1" max="720" value="24"></div></div>'+
+      '<button class="btn small">Buat kode presentasi</button></form><div id="pres-list" style="margin-top:12px"></div></div>';
+  }
+  renderShell(h);
+  var sf=$('snap-form');
+  if(sf)sf.addEventListener('submit',function(ev){ev.preventDefault();var f=new FormData(sf);
+    api('snapshotSave',{week_label:f.get('week_label'),week_date:f.get('week_date'),
+      planned_percent:f.get('planned_percent'),actual_percent:f.get('actual_percent'),notes:f.get('notes')})
+      .then(function(){toast('Snapshot tersimpan.');App.go('dashboard');})
+      .catch(function(e){toast(e.message);});});
+  var nf=$('note-form');
+  if(nf)nf.addEventListener('submit',function(ev){ev.preventDefault();var f=new FormData(nf);
+    api('weeklyNoteSave',{week_label:f.get('week_label'),content:f.get('content')})
+      .then(function(){toast('Catatan tersimpan.');App.go('dashboard');})
+      .catch(function(e){toast(e.message);});});
+  var pf=$('pres-create');
+  if(pf){pf.addEventListener('submit',function(ev){ev.preventDefault();var f=new FormData(pf);
+      api('presentationCreate',{label:f.get('label'),hours:f.get('hours')})
+        .then(function(r){state.lastPresentationCode=r.code;toast('Kode presentasi dibuat.');App.go('dashboard');})
+        .catch(function(e){toast(e.message);});});
+    api('presentationList').then(function(r){
+      var el=$('pres-list');if(!el)return;
+      if(!r.presentations.length){el.innerHTML='<p class="muted">Belum ada kode presentasi.</p>';return;}
+      var t='<div class="table-wrap"><table><tr><th>Label</th><th>Dibuat</th><th>Kedaluwarsa</th><th>Status</th><th></th></tr>';
+      r.presentations.forEach(function(p){
+        var expired=new Date(p.expires_at)<new Date();
+        t+='<tr><td>'+esc(p.label||'-')+'</td><td>'+fmtDateTime(p.created_at)+' · '+esc(p.created_by)+
+          '</td><td>'+fmtDateTime(p.expires_at)+'</td><td><span class="badge '+
+          (p.active&&!expired?'green':'grey')+'">'+(!p.active?'Dinonaktifkan':expired?'Kedaluwarsa':'Aktif')+'</span></td>'+
+          '<td>'+(p.active?'<button class="btn danger small" onclick="App.deactivatePres('+p.id+')">Nonaktifkan</button>':'')+'</td></tr>';
+      });
+      el.innerHTML=t+'</table></div>';
+    }).catch(function(){});
+  }
+}
+
+/* ================= monitoring ================= */
+function renderMonitoring(data){
+  var sites=data.sites, weights=data.weights;
+  if(!state.monSite && sites.length) state.monSite=String(sites[0].id);
+  var site=null;
+  sites.forEach(function(s){if(String(s.id)===String(state.monSite))site=s;});
+  var h='<div class="card"><h2>Monitoring progres per site</h2>'+
+    '<div class="form-grid"><div><label>Site</label><select id="mon-site" onchange="App.monSiteChange()">'+
+    siteOptions(state.monSite,false)+'</select></div></div>';
+  if(site){
+    var fields=[['prog_persiapan','Persiapan',weights.persiapan],['prog_instalasi','Instalasi',weights.instalasi],
+      ['prog_pengujian','Pengujian',weights.pengujian],['prog_dokumentasi','Dokumentasi',weights.dokumentasi]];
+    h+='<p class="muted">'+esc(site.name)+' · '+esc(site.region)+' / TREG '+esc(site.treg)+
+      ' · BOQ indoor '+site.boq_indoor+', outdoor '+site.boq_outdoor+', ACS '+site.boq_acs+'</p>';
+    fields.forEach(function(f){
+      h+='<div class="slider-row"><label style="margin:0">'+f[1]+' <span class="muted">(bobot '+f[2]+')</span></label>'+
+        '<input type="range" min="0" max="100" step="1" id="rng-'+f[0]+'" value="'+site[f[0]]+'" '+(canField()?'':'disabled')+
+        ' oninput="document.getElementById(\'num-'+f[0]+'\').value=this.value">'+
+        '<input type="number" min="0" max="100" step="0.01" id="num-'+f[0]+'" value="'+site[f[0]]+'" '+(canField()?'':'disabled')+
+        ' oninput="document.getElementById(\'rng-'+f[0]+'\').value=this.value"></div>';
+    });
+    if(canField()){
+      h+='<label>Catatan perubahan (opsional)</label><input id="prog-note" placeholder="mis. 12 kamera terpasang">'+
+        '<p><button class="btn" onclick="App.saveProgress()">Simpan progres</button></p>';
+    } else h+='<p class="muted">Peran Viewer hanya dapat melihat.</p>';
+  }
+  h+='</div>';
+
+  // Material
+  h+='<div class="card"><h2>Material site ini</h2>';
+  if(canField() && site){
+    var em=state.editing.material||{};
+    h+='<form id="mat-form"><div class="form-grid">'+
+      '<div><label>Nama material</label><input name="name" required value="'+esc(em.name||'')+'" placeholder="mis. Kamera indoor 2MP"></div>'+
+      '<div><label>Kategori</label><select name="category">'+
+      ['CCTV','ACS','Lainnya'].map(function(c){return '<option'+(em.category===c?' selected':'')+'>'+c+'</option>';}).join('')+'</select></div>'+
+      '<div><label>Qty rencana</label><input name="qty_planned" type="number" min="0" value="'+(em.qty_planned||0)+'"></div>'+
+      '<div><label>Qty terpasang</label><input name="qty_installed" type="number" min="0" value="'+(em.qty_installed||0)+'"></div>'+
+      '<div><label>Status</label><select name="status">'+
+      MAT_STATUSES.map(function(s){return '<option'+(em.status===s?' selected':'')+'>'+s+'</option>';}).join('')+'</select></div>'+
+      '<div><label>Catatan</label><input name="notes" value="'+esc(em.notes||'')+'"></div></div>'+
+      '<button class="btn small">'+(em.id?'Simpan perubahan material':'Tambah material')+'</button>'+
+      (em.id?' <button type="button" class="btn secondary small" onclick="App.cancelEdit(\'material\')">Batal</button>':'')+'</form>';
+  }
+  if(data.materials.length){
+    h+='<div class="table-wrap"><table><tr><th>Material</th><th>Kategori</th><th>Rencana</th><th>Terpasang</th><th>Status</th><th>Catatan</th><th></th></tr>';
+    data.materials.forEach(function(m){
+      var cls=m.status==='Teruji'?'green':m.status==='Terpasang'?'':m.status==='Tiba di site'?'amber':'grey';
+      h+='<tr><td>'+esc(m.name)+'</td><td>'+esc(m.category)+'</td><td>'+fmtNum(m.qty_planned)+'</td><td>'+
+        fmtNum(m.qty_installed)+'</td><td><span class="badge '+cls+'">'+esc(m.status)+'</span></td><td>'+esc(m.notes)+'</td>'+
+        '<td class="flex">'+(canField()?'<button class="btn secondary small" onclick="App.editMaterial('+m.id+')">Ubah</button>'+
+        '<button class="btn danger small" onclick="App.deleteMaterial('+m.id+')">Hapus</button>':'')+'</td></tr>';
+    });
+    h+='</table></div>';
+  } else h+='<p class="muted">Belum ada material untuk site ini.</p>';
+  h+='</div>';
+
+  // Matriks dokumen
+  h+='<div class="card"><h2>Matriks dokumen site × kategori A–I</h2>'+
+    '<p class="muted">Angka = jumlah berkas. “—” berarti belum ada berkas.</p>'+
+    '<div class="table-wrap"><table class="matrix"><tr><th style="text-align:left">Site</th>'+
+    Object.keys(CATS).map(function(c){return '<th title="'+esc(CATS[c])+'">'+c+'<br><span style="font-weight:400;font-size:11px">'+esc(CATS[c])+'</span></th>';}).join('')+
+    '<th>Terisi</th></tr>';
+  sites.forEach(function(s){
+    var row=data.matrix[s.id]||{}, filled=0;
+    var cells=Object.keys(CATS).map(function(c){
+      var n=row[c]||0; if(n)filled++;
+      return '<td class="'+(n?'filled':'empty')+'">'+(n?n+' berkas':'— belum ada')+'</td>';
+    }).join('');
+    h+='<tr><td style="text-align:left"><strong>'+s.sort+'. '+esc(s.name)+'</strong><br><span class="muted">'+
+      esc(s.region)+'</span></td>'+cells+'<td><strong>'+filled+'/9</strong></td></tr>';
+  });
+  h+='</table></div></div>';
+
+  // Riwayat
+  h+='<div class="card"><h2>Riwayat perubahan progres'+(site?' — '+esc(site.name):'')+'</h2>';
+  if(data.history.length){
+    h+='<div class="table-wrap"><table><tr><th>Waktu</th><th>Oleh</th><th>Perubahan</th><th>Catatan</th></tr>';
+    data.history.forEach(function(x){
+      var labels={prog_persiapan:'Persiapan',prog_instalasi:'Instalasi',prog_pengujian:'Pengujian',prog_dokumentasi:'Dokumentasi'};
+      var changes=Object.keys(labels).map(function(k){
+        return labels[k]+': '+fmtPct(x.old_values[k])+' → '+fmtPct(x.new_values[k]);
+      }).join('<br>');
+      h+='<tr><td>'+fmtDateTime(x.created_at)+'</td><td>'+esc(x.username)+'</td><td>'+changes+'</td><td>'+esc(x.note)+'</td></tr>';
+    });
+    h+='</table></div>';
+  } else h+='<p class="muted">Belum ada riwayat perubahan untuk site ini.</p>';
+  h+='</div>';
+  renderShell(h);
+  state._materials=data.materials;
+  var mf=$('mat-form');
+  if(mf)mf.addEventListener('submit',function(ev){ev.preventDefault();var f=new FormData(mf);
+    var em=state.editing.material||{};
+    api('materialSave',{id:em.id||'',siteId:state.monSite,name:f.get('name'),category:f.get('category'),
+      qty_planned:f.get('qty_planned'),qty_installed:f.get('qty_installed'),status:f.get('status'),notes:f.get('notes')})
+      .then(function(){state.editing.material=null;toast('Material tersimpan.');App.go('monitoring');})
+      .catch(function(e){toast(e.message);});});
+}
+
+/* ================= dokumen ================= */
+function renderDokumen(data){
+  var maxMb=(state.boot.maxFileBytes/1048576).toFixed(1).replace('.',',');
+  var h='';
+  if(!state.boot.driveConfigured){
+    h+='<div class="warnbox"><strong>Penyimpanan Google Drive belum dihubungkan administrator.</strong> '+
+      'Upload dan generator akan gagal sampai DRIVE_WEBHOOK_URL &amp; DRIVE_SECRET dipasang di Vercel dan Apps Script (lihat README). '+
+      'Berkas tidak disimpan ke tempat lain.</div>';
+  }
+  if(canField()){
+    h+='<div class="card"><h2>Unggah dokumen</h2>'+
+      '<p class="muted">Berkas disimpan ke Google Drive administrator pada folder MPS SFF-TIS / kategori / site. '+
+      'Maksimal <strong>'+maxMb+' MB per berkas</strong> (batas kiriman server). Berkas lebih besar: kompres dulu, '+
+      'atau unggah langsung ke Drive. Bisa memilih banyak berkas sekaligus; semuanya dikaitkan ke 1 site + 1 kategori.</p>'+
+      '<form id="up-form"><div class="form-grid">'+
+      '<div><label>Site</label><select name="siteId" required>'+siteOptions(state.docSite||'',false)+'</select></div>'+
+      '<div><label>Kategori</label><select name="category" required>'+
+      Object.keys(CATS).map(function(c){return '<option value="'+c+'"'+(state.docCat===c?' selected':'')+'>'+c+' — '+esc(CATS[c])+'</option>';}).join('')+
+      '</select></div><div class="wide"><label>Berkas (boleh banyak)</label>'+
+      '<input name="files" type="file" multiple required></div></div>'+
+      '<button class="btn" id="up-btn">Unggah ke Google Drive</button> <span id="up-status" class="muted"></span></form></div>';
+
+    h+='<div class="grid two"><div class="card"><h2>Generator Berita Acara</h2>'+
+      '<p class="muted">Membuat dokumen HTML rapi (data site, BOQ, progres, material) dan menyimpannya ke Drive kategori D — Berita Acara.</p>'+
+      '<form id="ba-form"><div class="form-grid"><div><label>Site</label><select name="siteId" required>'+
+      siteOptions(state.docSite||'',false)+'</select></div>'+
+      '<div><label>Tanggal</label><input name="date" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
+      '<div class="wide"><label>Judul (opsional)</label><input name="title" placeholder="Berita Acara Pekerjaan CCTV & ACS"></div>'+
+      '<div class="wide"><label>Catatan (opsional)</label><textarea name="notes" rows="2"></textarea></div></div>'+
+      '<button class="btn small">Buat &amp; simpan ke Drive (D)</button></form></div>'+
+      '<div class="card"><h2>Generator Data List CSV</h2>'+
+      '<p class="muted">Membuat CSV berisi site, BOQ, progres, dan material, lalu menyimpannya ke Drive kategori E — Data List.</p>'+
+      '<form id="dl-form"><div class="form-grid"><div><label>Site</label><select name="siteId">'+
+      siteOptions('',true)+'</select></div></div>'+
+      '<button class="btn small">Buat &amp; simpan ke Drive (E)</button></form></div></div>';
+  }
+  h+='<div class="card"><h2>Daftar dokumen</h2><form id="doc-filter"><div class="form-grid">'+
+    '<div><label>Site</label><select name="siteId">'+siteOptions(state.docSite,true)+'</select></div>'+
+    '<div><label>Kategori</label><select name="category"><option value="">Semua kategori</option>'+
+    Object.keys(CATS).map(function(c){return '<option value="'+c+'"'+(state.docCat===c?' selected':'')+'>'+c+' — '+esc(CATS[c])+'</option>';}).join('')+
+    '</select></div><div><label>Cari nama berkas/site</label><input name="search" value="'+esc(state.docSearch)+'" placeholder="Kata kunci"></div></div>'+
+    '<button class="btn secondary small">Terapkan filter</button></form>';
+  if(data.documents.length){
+    h+='<div class="table-wrap" style="margin-top:12px"><table><tr><th>Berkas</th><th>Site</th><th>Kategori</th>'+
+      '<th>Ukuran</th><th>Diunggah</th><th></th></tr>';
+    data.documents.forEach(function(d){
+      h+='<tr><td><strong>'+esc(d.name)+'</strong><br><span class="muted">'+esc(d.mime||'')+'</span></td>'+
+        '<td>'+esc(d.site_name)+'</td><td><span class="badge">'+esc(d.category)+' · '+esc(d.category_label)+'</span></td>'+
+        '<td>'+fmtSize(d.size)+'</td><td>'+fmtDateTime(d.created_at)+'<br><span class="muted">'+esc(d.uploaded_by)+'</span></td>'+
+        '<td class="flex"><button class="btn secondary small" onclick="App.previewDoc('+d.id+')">Pratinjau</button>'+
+        '<button class="btn secondary small" onclick="App.downloadDoc('+d.id+')">Unduh</button>'+
+        (d.drive_url?'<a class="btn secondary small" target="_blank" rel="noopener" href="'+esc(d.drive_url)+'">Drive</a>':'')+
+        (canManage()?'<button class="btn danger small" onclick="App.deleteDoc('+d.id+')">Hapus</button>':'')+'</td></tr>';
+    });
+    h+='</table></div>';
+  } else h+='<p class="muted" style="margin-top:12px">Tidak ada dokumen pada filter ini.</p>';
+  h+='</div>';
+  renderShell(h);
+
+  var ff=$('doc-filter');
+  ff.addEventListener('submit',function(ev){ev.preventDefault();var f=new FormData(ff);
+    state.docSite=f.get('siteId');state.docCat=f.get('category');state.docSearch=f.get('search');
+    App.go('dokumen');});
+  var uf=$('up-form');
+  if(uf)uf.addEventListener('submit',function(ev){ev.preventDefault();
+    var f=new FormData(uf);var files=uf.querySelector('input[type=file]').files;
+    var btn=$('up-btn'),status=$('up-status');btn.disabled=true;
+    var queue=Array.prototype.slice.call(files);var done=0,failed=[];
+    function next(){
+      if(!queue.length){
+        btn.disabled=false;
+        status.textContent='Selesai: '+done+' berhasil'+(failed.length?', '+failed.length+' gagal: '+failed.join('; '):'.');
+        toast(done+' berkas terunggah'+(failed.length?', '+failed.length+' gagal':'')+'.');
+        if(done)App.go('dokumen');
+        return;
+      }
+      var file=queue.shift();
+      status.textContent='Mengunggah '+file.name+' ('+(done+failed.length+1)+' dari '+files.length+')…';
+      if(file.size>state.boot.maxFileBytes){
+        failed.push(file.name+' melebihi '+maxMb+' MB');next();return;
+      }
+      var reader=new FileReader();
+      reader.onload=function(){
+        var base64=String(reader.result).split(',')[1]||'';
+        api('documentUpload',{siteId:f.get('siteId'),category:f.get('category'),
+          name:file.name,mime:file.type,base64:base64})
+          .then(function(){done++;next();})
+          .catch(function(e){failed.push(file.name+': '+e.message);next();});
+      };
+      reader.onerror=function(){failed.push(file.name+': gagal dibaca');next();};
+      reader.readAsDataURL(file);
+    }
+    next();
+  });
+  var bf=$('ba-form');
+  if(bf)bf.addEventListener('submit',function(ev){ev.preventDefault();var f=new FormData(bf);
+    toast('Membuat Berita Acara…');
+    api('generateBeritaAcara',{siteId:f.get('siteId'),date:f.get('date'),title:f.get('title'),notes:f.get('notes')})
+      .then(function(r){toast('Berita Acara tersimpan: '+r.document.name);App.go('dokumen');})
+      .catch(function(e){toast(e.message);});});
+  var df=$('dl-form');
+  if(df)df.addEventListener('submit',function(ev){ev.preventDefault();var f=new FormData(df);
+    toast('Membuat Data List…');
+    api('generateDataList',{siteId:f.get('siteId')})
+      .then(function(r){toast('Data List tersimpan: '+r.document.name+' ('+r.rows+' baris)');App.go('dokumen');})
+      .catch(function(e){toast(e.message);});});
+}
+
+/* ================= timeplan ================= */
+function renderTimeplan(data){
+  var tasks=data.tasks;
+  var h='<div class="card"><div class="flex"><h2 style="margin:0">Timeplan &amp; Gantt</h2><span class="spacer"></span>'+
+    '<button class="btn secondary small" onclick="App.exportCsv(\'exportTasksCsv\')">Ekspor CSV timeplan</button></div>';
+  if(canManage()){
+    var et=state.editing.task||{};
+    h+='<form id="task-form" style="margin-top:12px"><div class="form-grid">'+
+      '<div class="wide"><label>Judul tugas</label><input name="title" required value="'+esc(et.title||'')+'" placeholder="mis. Instalasi kamera STO KOTA"></div>'+
+      '<div><label>Site</label><select name="site_id">'+siteOptions(et.site_id||'',true)+'</select></div>'+
+      '<div><label>Tim</label><select name="team_id">'+teamOptions(et.team_id||'')+'</select></div>'+
+      '<div><label>Fase</label><select name="phase"><option value="">—</option>'+
+      PHASES.map(function(p){return '<option'+(et.phase===p?' selected':'')+'>'+p+'</option>';}).join('')+'</select></div>'+
+      '<div><label>Rencana mulai</label><input name="planned_start" type="date" value="'+esc(et.planned_start||'')+'"></div>'+
+      '<div><label>Rencana selesai</label><input name="planned_end" type="date" value="'+esc(et.planned_end||'')+'"></div>'+
+      '<div><label>Aktual mulai</label><input name="actual_start" type="date" value="'+esc(et.actual_start||'')+'"></div>'+
+      '<div><label>Aktual selesai</label><input name="actual_end" type="date" value="'+esc(et.actual_end||'')+'"></div>'+
+      '<div><label>Progres %</label><input name="progress" type="number" min="0" max="100" step="0.01" value="'+(et.progress||0)+'"></div>'+
+      '<div><label>Catatan</label><input name="notes" value="'+esc(et.notes||'')+'"></div></div>'+
+      '<button class="btn small">'+(et.id?'Simpan perubahan tugas':'Tambah tugas')+'</button>'+
+      (et.id?' <button type="button" class="btn secondary small" onclick="App.cancelEdit(\'task\')">Batal</button>':'')+'</form>';
+  }
+  // Gantt
+  var dated=tasks.filter(function(t){return t.planned_start||t.actual_start;});
+  if(dated.length){
+    var times=[];
+    dated.forEach(function(t){['planned_start','planned_end','actual_start','actual_end'].forEach(function(k){
+      if(t[k])times.push(new Date(t[k]).getTime());});});
+    times.push(Date.now());
+    var minT=Math.min.apply(null,times),maxT=Math.max.apply(null,times);
+    if(minT===maxT)maxT=minT+86400000*7;
+    var span=maxT-minT;
+    function pct(v){return ((new Date(v).getTime()-minT)/span*100);}
+    h+='<h3>Gantt</h3><div class="flex muted"><span class="badge">Rencana</span>'+
+      '<span class="badge grey">Aktual</span><span style="color:var(--bad);font-weight:700">| Hari ini ('+
+      fmtDate(new Date())+')</span><span>'+fmtDate(new Date(minT))+' s.d. '+fmtDate(new Date(maxT))+'</span></div>';
+    dated.forEach(function(t){
+      h+='<div class="gantt-row"><div><strong>'+esc(t.title)+'</strong><br><span class="muted">'+
+        esc(t.site_name||'-')+' · '+esc(t.team_name||'-')+' · '+esc(t.phase||'-')+' · '+fmtPct(t.progress)+'</span></div>'+
+        '<div class="gantt-track"><div class="gantt-today" style="left:'+pct(new Date())+'%"></div>';
+      if(t.planned_start){
+        var pe=t.planned_end||t.planned_start;
+        h+='<div class="gantt-bar" title="Rencana '+fmtDate(t.planned_start)+' s.d. '+fmtDate(pe)+
+          '" style="left:'+pct(t.planned_start)+'%;width:'+Math.max(1.2,pct(pe)-pct(t.planned_start))+'%"></div>';
+      }
+      if(t.actual_start){
+        var ae=t.actual_end||new Date().toISOString().slice(0,10);
+        h+='<div class="gantt-bar actual" title="Aktual '+fmtDate(t.actual_start)+' s.d. '+fmtDate(ae)+
+          '" style="left:'+pct(t.actual_start)+'%;width:'+Math.max(1.2,pct(ae)-pct(t.actual_start))+'%"></div>';
+      }
+      h+='</div></div>';
+    });
+  } else h+='<p class="muted">Belum ada tugas bertanggal untuk digambar sebagai Gantt.</p>';
+
+  if(tasks.length){
+    h+='<h3>Daftar tugas</h3><div class="table-wrap"><table><tr><th>Tugas</th><th>Site / Tim</th><th>Fase</th>'+
+      '<th>Rencana</th><th>Aktual</th><th>Progres</th><th></th></tr>';
+    tasks.forEach(function(t){
+      h+='<tr><td><strong>'+esc(t.title)+'</strong>'+(t.notes?'<br><span class="muted">'+esc(t.notes)+'</span>':'')+
+        '</td><td>'+esc(t.site_name||'-')+'<br><span class="muted">'+esc(t.team_name||'-')+'</span></td>'+
+        '<td>'+esc(t.phase||'-')+'</td><td>'+fmtDate(t.planned_start)+' s.d. '+fmtDate(t.planned_end)+'</td>'+
+        '<td>'+fmtDate(t.actual_start)+' s.d. '+fmtDate(t.actual_end)+'</td><td>'+fmtPct(t.progress)+'</td>'+
+        '<td class="flex">'+(canManage()?'<button class="btn secondary small" onclick="App.editTask('+t.id+')">Ubah</button>'+
+        '<button class="btn danger small" onclick="App.deleteTask('+t.id+')">Hapus</button>':'')+'</td></tr>';
+    });
+    h+='</table></div>';
+  }
+  h+='</div>';
+  renderShell(h);
+  state._tasks=tasks;
+  var tf=$('task-form');
+  if(tf)tf.addEventListener('submit',function(ev){ev.preventDefault();var f=new FormData(tf);
+    var et=state.editing.task||{};
+    api('taskSave',{id:et.id||'',title:f.get('title'),site_id:f.get('site_id'),team_id:f.get('team_id'),
+      phase:f.get('phase'),planned_start:f.get('planned_start'),planned_end:f.get('planned_end'),
+      actual_start:f.get('actual_start'),actual_end:f.get('actual_end'),progress:f.get('progress'),notes:f.get('notes')})
+      .then(function(){state.editing.task=null;toast('Tugas tersimpan.');App.go('timeplan');})
+      .catch(function(e){toast(e.message);});});
+}
+
+/* ================= masterdata ================= */
+function renderMasterdata(data){
+  var h='';
+  // Site
+  h+='<div class="card"><div class="flex"><h2 style="margin:0">Masterdata site ('+data.sites.length+')</h2>'+
+    '<span class="spacer"></span>'+
+    '<button class="btn secondary small" onclick="App.exportCsv(\'exportSitesCsv\')">Ekspor CSV site</button>'+
+    '<button class="btn secondary small" onclick="App.exportCsv(\'exportProgressCsv\')">Ekspor CSV progres</button></div>';
+  if(canManage()){
+    var es=state.editing.site||{};
+    h+='<form id="site-form" style="margin-top:12px"><div class="form-grid">'+
+      '<div><label>Nama site</label><input name="name" required value="'+esc(es.name||'')+'" placeholder="STO ..."></div>'+
+      '<div><label>Kode (opsional)</label><input name="code" value="'+esc(es.code||'')+'"></div>'+
+      '<div><label>Region</label><input name="region" value="'+esc(es.region||'')+'" placeholder="mis. JAKARTA" list="region-list">'+
+      '<datalist id="region-list">'+data.regions.map(function(r){return '<option value="'+esc(r)+'">';}).join('')+'</datalist></div>'+
+      '<div><label>TREG</label><input name="treg" value="'+esc(es.treg||'')+'" placeholder="I / II / III / IV / V"></div>'+
+      '<div class="wide"><label>Alamat</label><input name="address" value="'+esc(es.address||'')+'"></div>'+
+      '<div><label>Latitude</label><input name="lat" type="number" step="any" value="'+(es.lat==null?'':es.lat)+'" placeholder="-6.2"></div>'+
+      '<div><label>Longitude</label><input name="lng" type="number" step="any" value="'+(es.lng==null?'':es.lng)+'" placeholder="106.8"></div>'+
+      '<div><label>BOQ indoor</label><input name="boq_indoor" type="number" min="0" value="'+(es.boq_indoor||0)+'"></div>'+
+      '<div><label>BOQ outdoor</label><input name="boq_outdoor" type="number" min="0" value="'+(es.boq_outdoor||0)+'"></div>'+
+      '<div><label>BOQ ACS</label><input name="boq_acs" type="number" min="0" value="'+(es.boq_acs||0)+'"></div>'+
+      '<div><label>Tim</label><select name="team_id">'+teamOptions(es.team_id||'')+'</select></div>'+
+      '<div><label>Urutan (sort)</label><input name="sort" type="number" value="'+(es.sort||999)+'"></div></div>'+
+      '<button class="btn small">'+(es.id?'Simpan perubahan site':'Tambah site')+'</button>'+
+      (es.id?' <button type="button" class="btn secondary small" onclick="App.cancelEdit(\'site\')">Batal</button>':'')+'</form>'+
+      '<hr style="border:none;border-top:1px solid var(--line);margin:16px 0">'+
+      '<h3 style="margin-top:0">Impor site dari CSV</h3>'+
+      '<p class="muted">Baris pertama berisi judul kolom. Kolom yang dikenali: kode, nama, region, treg, alamat, lat, lng, '+
+      'boq_indoor, boq_outdoor, boq_acs, urutan. Site yang kode/namanya cocok akan diperbarui (mis. alamat); yang belum ada akan dibuat.</p>'+
+      '<form id="import-form" class="flex"><input type="file" accept=".csv,text/csv" required style="max-width:340px">'+
+      '<button class="btn secondary small">Impor CSV</button><span id="import-status" class="muted"></span></form>';
+  }
+  h+='<div class="table-wrap" style="margin-top:12px"><table><tr><th>No</th><th>Site</th><th>Region/TREG</th>'+
+    '<th>Alamat</th><th>BOQ I/O/ACS</th><th>Tim</th><th>Progres</th><th></th></tr>';
+  data.sites.forEach(function(s){
+    h+='<tr><td>'+s.sort+'</td><td><strong>'+esc(s.name)+'</strong>'+(s.code?'<br><span class="muted">'+esc(s.code)+'</span>':'')+
+      '</td><td>'+esc(s.region)+'<br><span class="muted">TREG '+esc(s.treg)+'</span></td>'+
+      '<td>'+esc(s.address||'-')+(s.lat!=null?'<br><span class="muted">'+s.lat+', '+s.lng+'</span>':'')+'</td>'+
+      '<td>'+s.boq_indoor+' / '+s.boq_outdoor+' / '+s.boq_acs+'</td><td>'+esc(s.team_name||'-')+'</td>'+
+      '<td>'+fmtPct(s.weighted)+'</td><td class="flex">'+
+      (canManage()?'<button class="btn secondary small" onclick="App.editSite('+s.id+')">Ubah</button>':'')+
+      (isAdmin()?'<button class="btn danger small" onclick="App.deleteSite('+s.id+')">Hapus</button>':'')+'</td></tr>';
+  });
+  h+='</table></div></div>';
+
+  // Tim + target
+  h+='<div class="grid two"><div class="card"><h2>Tim</h2>';
+  if(canManage()){
+    var etm=state.editing.team||{};
+    h+='<form id="team-form"><div class="form-grid"><div><label>Nama tim</label><input name="name" required value="'+esc(etm.name||'')+'"></div>'+
+      '<div><label>Ketua/penanggung jawab</label><input name="leader" value="'+esc(etm.leader||'')+'"></div>'+
+      '<div><label>Telepon/WA</label><input name="phone" value="'+esc(etm.phone||'')+'"></div>'+
+      '<div><label>Catatan</label><input name="notes" value="'+esc(etm.notes||'')+'"></div></div>'+
+      '<button class="btn small">'+(etm.id?'Simpan tim':'Tambah tim')+'</button>'+
+      (etm.id?' <button type="button" class="btn secondary small" onclick="App.cancelEdit(\'team\')">Batal</button>':'')+'</form>';
+  }
+  if(data.teams.length){
+    h+='<div class="table-wrap"><table><tr><th>Tim</th><th>Ketua</th><th>Telepon</th><th></th></tr>';
+    data.teams.forEach(function(t){
+      h+='<tr><td><strong>'+esc(t.name)+'</strong>'+(t.notes?'<br><span class="muted">'+esc(t.notes)+'</span>':'')+
+        '</td><td>'+esc(t.leader||'-')+'</td><td>'+esc(t.phone||'-')+'</td><td class="flex">'+
+        (canManage()?'<button class="btn secondary small" onclick="App.editTeam('+t.id+')">Ubah</button>'+
+        '<button class="btn danger small" onclick="App.deleteTeam('+t.id+')">Hapus</button>':'')+'</td></tr>';
+    });
+    h+='</table></div>';
+  } else h+='<p class="muted">Belum ada tim.</p>';
+  h+='</div><div class="card"><h2>Target mingguan (kurva S)</h2>';
+  if(canManage()){
+    var etg=state.editing.target||{};
+    h+='<form id="target-form"><div class="form-grid"><div><label>Label minggu</label><input name="week_label" required value="'+esc(etg.week_label||'')+'" placeholder="Minggu 1"></div>'+
+      '<div><label>Tanggal</label><input name="week_date" type="date" required value="'+esc(etg.week_date||'')+'"></div>'+
+      '<div><label>Target %</label><input name="target_percent" type="number" min="0" max="100" step="0.01" value="'+(etg.target_percent||0)+'"></div>'+
+      '<div><label>Catatan</label><input name="notes" value="'+esc(etg.notes||'')+'"></div></div>'+
+      '<button class="btn small">'+(etg.id?'Simpan target':'Tambah target')+'</button>'+
+      (etg.id?' <button type="button" class="btn secondary small" onclick="App.cancelEdit(\'target\')">Batal</button>':'')+'</form>';
+  }
+  if(data.targets.length){
+    h+='<div class="table-wrap"><table><tr><th>Minggu</th><th>Tanggal</th><th>Target</th><th></th></tr>';
+    data.targets.forEach(function(t){
+      h+='<tr><td>'+esc(t.week_label)+'</td><td>'+fmtDate(t.week_date)+'</td><td>'+fmtPct(t.target_percent)+'</td>'+
+        '<td class="flex">'+(canManage()?'<button class="btn secondary small" onclick="App.editTarget('+t.id+')">Ubah</button>'+
+        '<button class="btn danger small" onclick="App.deleteTarget('+t.id+')">Hapus</button>':'')+'</td></tr>';
+    });
+    h+='</table></div>';
+  } else h+='<p class="muted">Belum ada target mingguan.</p>';
+  h+='</div></div>';
+
+  // Bobot
+  h+='<div class="card"><h2>Bobot 4 tahap</h2><p class="muted">Total harus 100. Default: Persiapan 60, Instalasi 20, Pengujian 16, Dokumentasi 4.'+
+    (isAdmin()?'':' Hanya Admin yang dapat mengubah.')+'</p>';
+  if(isAdmin()){
+    h+='<form id="weights-form"><div class="form-grid">'+
+      ['persiapan','instalasi','pengujian','dokumentasi'].map(function(k){
+        return '<div><label>'+k.charAt(0).toUpperCase()+k.slice(1)+'</label>'+
+          '<input name="'+k+'" type="number" min="0" step="0.01" value="'+data.weights[k]+'"></div>';
+      }).join('')+'</div><button class="btn small">Simpan bobot</button></form>';
+  } else {
+    h+='<p>Persiapan <strong>'+data.weights.persiapan+'</strong> · Instalasi <strong>'+data.weights.instalasi+
+      '</strong> · Pengujian <strong>'+data.weights.pengujian+'</strong> · Dokumentasi <strong>'+data.weights.dokumentasi+'</strong></p>';
+  }
+  h+='</div>';
+
+  // Pengguna
+  if(isAdmin()){
+    h+='<div class="card"><h2>Pengguna</h2><p class="muted">Peran: Admin (semua), PM (kelola site/tim/target/timeplan/dokumen), '+
+      'Lapangan (input progres/material/upload/catatan), Viewer (read-only). Password minimal 12 karakter.</p>';
+    var eu=state.editing.user||{};
+    h+='<form id="user-form"><div class="form-grid">'+
+      '<div><label>Nama</label><input name="name" required value="'+esc(eu.name||'')+'"></div>'+
+      '<div><label>Username</label><input name="username" '+(eu.id?'disabled':'required')+' value="'+esc(eu.username||'')+'"></div>'+
+      '<div><label>Peran</label><select name="role">'+
+      ['Admin','PM','Lapangan','Viewer'].map(function(r){return '<option'+(eu.role===r?' selected':'')+'>'+r+'</option>';}).join('')+'</select></div>'+
+      '<div><label>'+(eu.id?'Password baru (kosong = tetap)':'Password')+'</label>'+
+      '<input name="password" type="password" autocomplete="new-password" '+(eu.id?'':'required minlength="12"')+'></div>'+
+      '<div><label>Status</label><select name="active"><option value="1"'+(eu.active===false?'':' selected')+'>Aktif</option>'+
+      '<option value="0"'+(eu.active===false?' selected':'')+'>Nonaktif</option></select></div></div>'+
+      '<button class="btn small">'+(eu.id?'Simpan pengguna':'Tambah pengguna')+'</button>'+
+      (eu.id?' <button type="button" class="btn secondary small" onclick="App.cancelEdit(\'user\')">Batal</button>':'')+'</form>';
+    if(data.users && data.users.length){
+      h+='<div class="table-wrap"><table><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Status</th><th></th></tr>';
+      data.users.forEach(function(u){
+        var locked=u.locked_until && new Date(u.locked_until)>new Date();
+        h+='<tr><td>'+esc(u.name)+'</td><td>'+esc(u.username)+'</td><td><span class="badge">'+esc(u.role)+'</span></td>'+
+          '<td>'+(u.active?'<span class="badge green">Aktif</span>':'<span class="badge grey">Nonaktif</span>')+
+          (locked?' <span class="badge red">Terkunci s.d. '+fmtDateTime(u.locked_until)+'</span>':'')+'</td>'+
+          '<td class="flex"><button class="btn secondary small" onclick="App.editUser('+u.id+')">Ubah</button>'+
+          '<button class="btn danger small" onclick="App.deleteUser('+u.id+')">Hapus</button></td></tr>';
+      });
+      h+='</table></div>';
+    }
+    h+='</div>';
+    state._users=data.users||[];
+  }
+  renderShell(h);
+  state._sites=data.sites; state._teams=data.teams; state._targets=data.targets;
+
+  function bind(id, fn){var el=$(id);if(el)el.addEventListener('submit',function(ev){ev.preventDefault();fn(new FormData(el),el);});}
+  bind('site-form',function(f){
+    var es=state.editing.site||{};
+    var payload={name:f.get('name'),code:f.get('code'),region:f.get('region'),treg:f.get('treg'),
+      address:f.get('address'),lat:f.get('lat'),lng:f.get('lng'),boq_indoor:f.get('boq_indoor'),
+      boq_outdoor:f.get('boq_outdoor'),boq_acs:f.get('boq_acs'),team_id:f.get('team_id'),sort:f.get('sort')};
+    var call=es.id?api('siteUpdate',Object.assign({id:es.id},payload)):api('siteCreate',payload);
+    call.then(function(){state.editing.site=null;toast('Site tersimpan.');refreshSites().then(function(){App.go('masterdata');});})
+      .catch(function(e){toast(e.message);});
+  });
+  bind('import-form',function(f,el){
+    var file=el.querySelector('input[type=file]').files[0];
+    if(!file)return;
+    file.text().then(function(text){
+      return api('siteImportCsv',{csv:text});
+    }).then(function(r){
+      toast('Impor selesai: '+r.created+' dibuat, '+r.updated+' diperbarui, '+r.skipped+' dilewati.');
+      if(r.errors&&r.errors.length)alert('Sebagian baris bermasalah:\n'+r.errors.join('\n'));
+      refreshSites().then(function(){App.go('masterdata');});
+    }).catch(function(e){toast(e.message);});
+  });
+  bind('team-form',function(f){
+    var etm=state.editing.team||{};
+    api('teamSave',{id:etm.id||'',name:f.get('name'),leader:f.get('leader'),phone:f.get('phone'),notes:f.get('notes')})
+      .then(function(){state.editing.team=null;toast('Tim tersimpan.');refreshSites().then(function(){App.go('masterdata');});})
+      .catch(function(e){toast(e.message);});
+  });
+  bind('target-form',function(f){
+    var etg=state.editing.target||{};
+    api('targetSave',{id:etg.id||'',week_label:f.get('week_label'),week_date:f.get('week_date'),
+      target_percent:f.get('target_percent'),notes:f.get('notes')})
+      .then(function(){state.editing.target=null;toast('Target tersimpan.');App.go('masterdata');})
+      .catch(function(e){toast(e.message);});
+  });
+  bind('weights-form',function(f){
+    api('weightsUpdate',{persiapan:f.get('persiapan'),instalasi:f.get('instalasi'),
+      pengujian:f.get('pengujian'),dokumentasi:f.get('dokumentasi')})
+      .then(function(){toast('Bobot tersimpan.');App.go('masterdata');})
+      .catch(function(e){toast(e.message);});
+  });
+  bind('user-form',function(f){
+    var eu=state.editing.user||{};
+    api('userSave',{id:eu.id||'',name:f.get('name'),username:f.get('username'),role:f.get('role'),
+      password:f.get('password'),active:f.get('active')==='1'})
+      .then(function(){state.editing.user=null;toast('Pengguna tersimpan.');App.go('masterdata');})
+      .catch(function(e){toast(e.message);});
+  });
+}
+
+/* ================= pengendali ================= */
+function refreshSites(){
+  return Promise.all([api('sites'),api('teams')]).then(function(r){
+    state.sites=r[0].sites;state.weights=r[0].weights;state.teams=r[1].teams;
+  });
+}
+function enterApp(){
+  loading();
+  refreshSites().then(function(){App.go(state.view||'dashboard');})
+    .catch(function(e){showError(e);});
+}
+function findById(list,id){var found=null;(list||[]).forEach(function(x){if(String(x.id)===String(id))found=x;});return found;}
+
+var App={
+  go:function(view){
+    state.view=view;loading();
+    var p;
+    if(view==='dashboard'){
+      p=api('dashboard',{region:state.dashRegion,siteId:state.dashSite})
+        .then(function(d){state.dash=d;renderDashboard();});
+    } else if(view==='monitoring'){
+      p=Promise.all([api('sites'),api('documentMatrix')]).then(function(r){
+        state.sites=r[0].sites;state.weights=r[0].weights;
+        if(!state.monSite&&state.sites.length)state.monSite=String(state.sites[0].id);
+        return Promise.all([api('materials',{siteId:state.monSite}),
+          api('progressHistory',{siteId:state.monSite})]).then(function(r2){
+          renderMonitoring({sites:r[0].sites,weights:r[0].weights,matrix:r[1].matrix,
+            materials:r2[0].materials,history:r2[1].history});
+        });
+      });
+    } else if(view==='dokumen'){
+      p=api('documents',{siteId:state.docSite,category:state.docCat,search:state.docSearch})
+        .then(renderDokumen);
+    } else if(view==='timeplan'){
+      p=api('tasks').then(renderTimeplan);
+    } else if(view==='masterdata'){
+      p=Promise.all([api('dashboard',{}),api('teams'),
+          isAdmin()?api('users'):Promise.resolve({users:[]})])
+        .then(function(r){
+          state.teams=r[1].teams;
+          renderMasterdata({sites:r[0].sites,regions:r[0].regions,weights:r[0].weights,
+            targets:r[0].targets,teams:r[1].teams,users:r[2].users});
+        });
+    }
+    if(p)p.catch(showError);
+  },
+  logout:function(){
+    api('logout').catch(function(){}).then(function(){
+      state.user=null;state.presentation=false;state.lastPresentationCode='';
+      history.replaceState(null,'',location.pathname);
+      api('bootstrap').then(function(b){state.boot=b;renderAuth();});
+    });
+  },
+  changePassword:function(){
+    var box=$('modal-box');
+    box.innerHTML='<h2 style="margin-top:0">Ganti password</h2>'+
+      '<form id="cp-form"><label>Password saat ini</label><input name="current" type="password" required autocomplete="current-password">'+
+      '<label style="margin-top:10px">Password baru (min. 12 karakter)</label><input name="next" type="password" required minlength="12" autocomplete="new-password">'+
+      '<label style="margin-top:10px">Ulangi password baru</label><input name="next2" type="password" required minlength="12" autocomplete="new-password">'+
+      '<p class="flex"><button class="btn">Simpan password baru</button>'+
+      '<button type="button" class="btn secondary" onclick="App.closeModal()">Batal</button></p></form>';
+    $('modal').style.display='flex';
+    $('cp-form').addEventListener('submit',function(ev){ev.preventDefault();var f=new FormData(ev.target);
+      if(f.get('next')!==f.get('next2')){toast('Password baru dan ulangannya tidak sama.');return;}
+      api('changePassword',{currentPassword:f.get('current'),newPassword:f.get('next')})
+        .then(function(){App.closeModal();toast('Password berhasil diganti. Sesi lain telah dicabut.');})
+        .catch(function(e){toast(e.message);});});
+  },
+  closeModal:function(){$('modal').style.display='none';$('modal-box').innerHTML='';},
+  dashFilter:function(){
+    state.dashRegion=$('f-region').value;state.dashSite=$('f-site').value;App.go('dashboard');
+  },
+  deleteSnapshot:function(id){if(confirm('Hapus snapshot ini?'))
+    api('snapshotDelete',{id:id}).then(function(){App.go('dashboard');}).catch(function(e){toast(e.message);});},
+  deleteNote:function(id){if(confirm('Hapus catatan ini?'))
+    api('weeklyNoteDelete',{id:id}).then(function(){App.go('dashboard');}).catch(function(e){toast(e.message);});},
+  deactivatePres:function(id){if(confirm('Nonaktifkan kode presentasi ini? Sesi presentasi yang sedang terbuka ikut diputus.'))
+    api('presentationDeactivate',{id:id}).then(function(){toast('Kode dinonaktifkan.');App.go('dashboard');})
+      .catch(function(e){toast(e.message);});},
+  monSiteChange:function(){state.monSite=$('mon-site').value;state.editing.material=null;App.go('monitoring');},
+  saveProgress:function(){
+    api('progressUpdate',{siteId:state.monSite,
+      prog_persiapan:$('num-prog_persiapan').value,prog_instalasi:$('num-prog_instalasi').value,
+      prog_pengujian:$('num-prog_pengujian').value,prog_dokumentasi:$('num-prog_dokumentasi').value,
+      note:$('prog-note').value})
+      .then(function(r){toast('Progres '+r.site.name+' tersimpan: '+fmtPct(r.site.weighted)+' berbobot.');App.go('monitoring');})
+      .catch(function(e){toast(e.message);});
+  },
+  editMaterial:function(id){state.editing.material=findById(state._materials,id);App.go('monitoring');},
+  deleteMaterial:function(id){if(confirm('Hapus material ini?'))
+    api('materialDelete',{id:id}).then(function(){App.go('monitoring');}).catch(function(e){toast(e.message);});},
+  cancelEdit:function(kind){state.editing[kind]=null;App.go(state.view);},
+  previewDoc:function(id){
+    toast('Mengambil berkas dari Google Drive…');
+    api('documentDownload',{id:id}).then(function(r){
+      var box=$('modal-box');
+      var dataUrl='data:'+(r.mime||'application/octet-stream')+';base64,'+r.base64;
+      var inner;
+      if((r.mime||'').indexOf('image/')===0)inner='<img src="'+dataUrl+'" alt="'+esc(r.name)+'">';
+      else if(r.mime==='application/pdf'||r.mime==='text/html'||(r.mime||'').indexOf('text/')===0)
+        inner='<iframe src="'+dataUrl+'" style="height:65vh" title="Pratinjau"></iframe>';
+      else inner='<p class="muted">Pratinjau tidak tersedia untuk jenis berkas ini ('+esc(r.mime||'-')+'). Gunakan tombol Unduh.</p>';
+      box.innerHTML='<div class="flex"><h2 style="margin:0">'+esc(r.name)+'</h2><span class="spacer"></span>'+
+        '<button class="btn secondary small" onclick="App.downloadDoc('+id+')">Unduh</button>'+
+        '<button class="btn secondary small" onclick="App.closeModal()">Tutup</button></div>'+inner;
+      $('modal').style.display='flex';
+    }).catch(function(e){toast(e.message);});
+  },
+  downloadDoc:function(id){
+    toast('Mengunduh dari Google Drive…');
+    api('documentDownload',{id:id}).then(function(r){
+      var bin=atob(r.base64);var bytes=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      var blob=new Blob([bytes],{type:r.mime||'application/octet-stream'});
+      var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=r.name;
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+    }).catch(function(e){toast(e.message);});
+  },
+  deleteDoc:function(id){if(confirm('Hapus dokumen ini? Berkas di Google Drive ikut dipindah ke sampah.'))
+    api('documentDelete',{id:id}).then(function(){toast('Dokumen terhapus.');App.go(state.view);})
+      .catch(function(e){toast(e.message);});},
+  editTask:function(id){state.editing.task=findById(state._tasks,id);App.go('timeplan');window.scrollTo(0,0);},
+  deleteTask:function(id){if(confirm('Hapus tugas ini?'))
+    api('taskDelete',{id:id}).then(function(){App.go('timeplan');}).catch(function(e){toast(e.message);});},
+  exportCsv:function(action){
+    api(action).then(function(r){downloadCsv(r.filename,r.csv);toast('CSV diunduh: '+r.filename);})
+      .catch(function(e){toast(e.message);});
+  },
+  editSite:function(id){state.editing.site=findById(state._sites,id);App.go('masterdata');window.scrollTo(0,0);},
+  deleteSite:function(id){
+    var s=findById(state._sites,id);
+    if(confirm('Hapus site '+(s?s.name:'')+' beserta data progres/material/metadata dokumennya? Berkas di Google Drive tidak ikut dihapus.'))
+      api('siteDelete',{id:id}).then(function(){toast('Site terhapus.');refreshSites().then(function(){App.go('masterdata');});})
+        .catch(function(e){toast(e.message);});
+  },
+  editTeam:function(id){state.editing.team=findById(state._teams,id);App.go('masterdata');},
+  deleteTeam:function(id){if(confirm('Hapus tim ini? Site/tugas terkait menjadi tanpa tim.'))
+    api('teamDelete',{id:id}).then(function(){refreshSites().then(function(){App.go('masterdata');});})
+      .catch(function(e){toast(e.message);});},
+  editTarget:function(id){state.editing.target=findById(state._targets,id);App.go('masterdata');},
+  deleteTarget:function(id){if(confirm('Hapus target mingguan ini?'))
+    api('targetDelete',{id:id}).then(function(){App.go('masterdata');}).catch(function(e){toast(e.message);});},
+  editUser:function(id){state.editing.user=findById(state._users,id);App.go('masterdata');window.scrollTo(0,0);},
+  deleteUser:function(id){if(confirm('Hapus pengguna ini?'))
+    api('userDelete',{id:id}).then(function(){App.go('masterdata');}).catch(function(e){toast(e.message);});},
+};
+window.App=App;
+$('modal').addEventListener('click',function(ev){if(ev.target.id==='modal')App.closeModal();});
+
+/* ================= mulai ================= */
+(function init(){
+  var params=new URLSearchParams(location.search);
+  var presentCode=params.get('present');
+  api('bootstrap').then(function(b){
+    state.boot=b;
+    if(b.user){state.user=b.user;enterApp();return;}
+    if(b.presentation){state.presentation=true;enterApp();return;}
+    if(presentCode){
+      api('presentationLogin',{code:presentCode}).then(function(){
+        state.presentation=true;enterApp();
+      }).catch(function(e){renderAuth(e.message);});
+      return;
+    }
+    renderAuth();
+  }).catch(function(e){
+    $('root').innerHTML='<div class="auth-wrap"><div class="card"><h2>MPS SFF-TIS</h2>'+
+      '<div class="err">'+esc(e.message)+'</div>'+
+      '<p class="muted">Bila ini pemasangan baru, administrator perlu memasang DATABASE_URL (Neon PostgreSQL) '+
+      'di Environment Variables Vercel lalu redeploy. Lihat README.</p></div></div>';
+  });
+})();
+</script>
+</body>
+</html>
