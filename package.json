@@ -1,1 +1,1 @@
-{"dependencies":{"@neondatabase/serverless":"^1.2.2"},"description":"Aplikasi manajemen proyek CCTV & ACS MPS SFF-TIS","engines":{"node":">=18"},"name":"mps-sff-tis-web","private":true,"scripts":{"check":"node --check api/index.js","start":"node local-server.js"},"version":"1.0.0"}
+{"dependencies":{"@neondatabase/serverless":"^1.2.2"},"description":"Aplikasi Manajemen Proyek SFF TIS","engines":{"node":">=18"},"name":"mps-sff-tis-web","private":true,"scripts":{"check":"node --check api/index.js","start":"node local-server.js"},"version":"1.0.0"}

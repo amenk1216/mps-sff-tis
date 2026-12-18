@@ -855,7 +855,7 @@ actions.generateBeritaAcara = async (ctx) => {
   const site = await getSite(ctx.body.siteId);
   const weights = await getWeights();
   const mats = await q('SELECT * FROM materials WHERE site_id=$1 ORDER BY category, name', [site.id]);
-  const title = cleanStr(ctx.body.title, 160) || `Berita Acara Pekerjaan CCTV & ACS — ${site.name}`;
+  const title = cleanStr(ctx.body.title, 160) || `Berita Acara Pekerjaan SFF TIS — ${site.name}`;
   const date = validDateOrNull(ctx.body.date) || new Date().toISOString().slice(0, 10);
   const notes = cleanStr(ctx.body.notes, 2000);
   const weighted = weightedProgress(site, weights);
@@ -870,7 +870,7 @@ table{border-collapse:collapse;width:100%;margin:12px 0 24px}th,td{border:1px so
 th{background:#eef2f6}.sign{display:flex;gap:60px;margin-top:56px}.sign div{flex:1}.line{margin-top:72px;border-top:1px solid #333;padding-top:6px}
 @media print{body{margin:18mm}}</style></head><body>
 <h1>${escapeHtml(title)}</h1><div class="sub">MPS SFF-TIS · ${escapeHtml(date)}</div>
-<p>Pada tanggal ${escapeHtml(date)} telah dilaksanakan pencatatan pekerjaan instalasi CCTV &amp; ACS pada site berikut.</p>
+<p>Pada tanggal ${escapeHtml(date)} telah dilaksanakan pencatatan pekerjaan instalasi SFF TIS pada site berikut.</p>
 <table><tr><th style="width:32%">Site</th><td>${escapeHtml(site.name)}</td></tr>
 <tr><th>Region / TREG</th><td>${escapeHtml(site.region)} / ${escapeHtml(site.treg)}</td></tr>
 <tr><th>Alamat</th><td>${escapeHtml(site.address || '-')}</td></tr>

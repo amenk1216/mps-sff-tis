@@ -1,6 +1,6 @@
 # MPS SFF-TIS — Manajemen Proyek SFF TIS
 
-Aplikasi web berbahasa Indonesia untuk memantau proyek CCTV & ACS Tahap 1
+Aplikasi web berbahasa Indonesia untuk memantau proyek SFF TIS Tahap 1
 (29 site): dashboard + kurva S, monitoring progres 4 tahap, material,
 dokumen A–I, timeplan/Gantt, masterdata, mode presentasi read-only.
 
