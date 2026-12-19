@@ -361,8 +361,8 @@ function initLeafletMap(sites){
       if(state._leafletMap){state._leafletMap.remove();state._leafletMap=null;}
       var map=L.map(el,{scrollWheelZoom:false}).setView([-2.5,118],5);
       state._leafletMap=map;
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
-        attribution:'&copy; OpenStreetMap &copy; CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{
+        attribution:'Tiles &copy; Esri',maxZoom:18}).addTo(map);
       var bounds=[];
       sites.forEach(function(s){
         var lat=s.lat,lng=s.lng;
@@ -466,10 +466,11 @@ function renderDashboard(){
   var contribTotal=Math.max(0.01,contrib.reduce(function(a,b){return a+b;},0));
   var acc=0, segHtml='', legendHtml='';
   stages.forEach(function(x,i){
-    var frac=contrib[i]/contribTotal, C2=2*Math.PI*58, len=Math.max(0,frac*C2-3);
-    segHtml+='<circle class="seg" data-tip="'+x[0]+' · rata-rata '+fmtPct(x[1])+' · bobot '+x[2]+' · kontribusi '+fmtPct(contrib[i])+'" cx="80" cy="80" r="58" fill="none" stroke="'+x[3]+'" stroke-width="26" '+
-      'stroke-dasharray="'+len.toFixed(1)+' '+(C2-len).toFixed(1)+'" stroke-dashoffset="'+(-acc*C2).toFixed(1)+'" transform="rotate(-90 80 80)">'+
-      '</circle>';
+    var frac=contrib[i]/contribTotal;
+    var a0=(acc*360-90)*Math.PI/180, a1=((acc+frac)*360-90-2)*Math.PI/180;
+    var x0=80+58*Math.cos(a0), y0=80+58*Math.sin(a0), x1=80+58*Math.cos(a1), y1=80+58*Math.sin(a1);
+    var large=(frac*360>180)?1:0;
+    segHtml+='<path class="seg" data-tip="'+x[0]+' · rata-rata '+fmtPct(x[1])+' · bobot '+x[2]+' · kontribusi '+fmtPct(contrib[i])+'" d="M'+x0.toFixed(1)+' '+y0.toFixed(1)+' A58 58 0 '+large+' 1 '+x1.toFixed(1)+' '+y1.toFixed(1)+'" fill="none" stroke="'+x[3]+'" stroke-width="26" stroke-linecap="butt"/>';
     acc+=frac;
     legendHtml+='<div class="legend-item" data-tip="'+x[0]+' · rata-rata '+fmtPct(x[1])+'"><span style="width:14px;height:14px;border-radius:4px;background:'+x[3]+';display:inline-block"></span>'+
       '<strong>'+x[0]+'</strong><span class="muted">rata-rata '+fmtPct(x[1])+' · bobot '+x[2]+'</span><span class="spacer"></span><strong>'+fmtPct(contrib[i])+'</strong></div>';
