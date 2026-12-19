@@ -256,6 +256,7 @@ function renderShell(content){
   $('root').innerHTML=h;
   var tip=document.getElementById('chart-tip');
   document.querySelectorAll('[data-tip]').forEach(function(el){
+    el.addEventListener('mouseenter',function(ev){if(!tip)return;tip.textContent=el.getAttribute('data-tip');tip.style.left=(ev.clientX+16)+'px';tip.style.top=(ev.clientY+16)+'px';tip.style.opacity='1';});
     el.addEventListener('mousemove',function(ev){
       if(!tip)return;
       tip.textContent=el.getAttribute('data-tip');
@@ -319,7 +320,8 @@ function sCurveSvg(targets, snapshots){
       '<animate attributeName="stroke-dashoffset" from="40" to="0" dur="1.2s" fill="freeze"/></path>';
     seg.forEach(function(p){
       var px=X(new Date(p.d).getTime()), py=Y(p[key]);
-      s+='<circle class="curve-pt" data-tip="'+esc(p.label)+' · '+(key==='act'?'Aktual aktivitas':'Plan aktivitas')+': '+fmtPct(p[key])+' · '+fmtDate(p.d)+'" cx="'+px+'" cy="'+py+'" r="4.5" fill="#fff" stroke="'+color+'" stroke-width="2.5"/>'+
+      s+='<circle class="curve-hit" data-tip="'+esc(p.label)+' · '+(key==='act'?'Aktual aktivitas':'Plan aktivitas')+': '+fmtPct(p[key])+' · '+fmtDate(p.d)+'" cx="'+px+'" cy="'+py+'" r="15" fill="rgba(0,0,0,0)" stroke="none" style="cursor:pointer"/>'+
+        '<circle class="curve-pt" cx="'+px+'" cy="'+py+'" r="4.5" fill="#fff" stroke="'+color+'" stroke-width="2.5" style="pointer-events:none"/>'+
         '<text class="curve-label" x="'+px+'" y="'+(py+(key==='act'?-10:16))+'" font-size="10" font-weight="700" fill="'+color+'" text-anchor="middle">'+Math.round(p[key])+'%</text>';
     });
     return s;
