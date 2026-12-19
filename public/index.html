@@ -1261,7 +1261,9 @@ var App={
     api('snapshotDelete',{id:id}).then(function(){App.go('dashboard');}).catch(function(e){toast(e.message);});},
   deleteNote:function(id){if(confirm('Hapus catatan ini?'))
     api('weeklyNoteDelete',{id:id}).then(function(){App.go('dashboard');}).catch(function(e){toast(e.message);});},
-  deactivatePres:function(id){if(confirm('Nonaktifkan kode presentasi ini? Sesi presentasi yang sedang terbuka ikut diputus.'))
+  deactivatePres:function(id){
+    if(state._deactArm!==id){state._deactArm=id;toast('Klik Nonaktifkan sekali lagi untuk mematikan kode ini. Sesi presentasi terbuka ikut diputus.');return;}
+    state._deactArm=null;
     api('presentationDeactivate',{id:id}).then(function(){toast('Kode dinonaktifkan.');App.go('dashboard');})
       .catch(function(e){toast(e.message);});},
   monSiteChange:function(){state.monSite=$('mon-site').value;state.editing.material=null;App.go('monitoring');},
