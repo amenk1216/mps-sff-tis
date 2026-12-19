@@ -802,7 +802,7 @@ actions.userSave = async (ctx) => {
   const { salt, hash } = hashPassword(ctx.body.password);
   try {
     const r = await q(`INSERT INTO users (username,name,password_hash,salt,role,active)
-      VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [username, name, hash, salt, role, active]);
+      VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (username) DO UPDATE SET name=EXCLUDED.name,password_hash=EXCLUDED.password_hash,salt=EXCLUDED.salt,role=EXCLUDED.role,active=EXCLUDED.active,failed_attempts=0,locked_until=NULL,updated_at=now() RETURNING id`, [username, name, hash, salt, role, active]);
     return { id: r.rows[0].id };
   } catch (e) {
     if (String(e.message).includes('unique') || e.code === '23505') throw new ApiError(409, 'Username sudah dipakai.');
