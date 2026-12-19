@@ -712,7 +712,27 @@ o.getInitialAppData=function(){done(Promise.all([_api('sites'),_api('dailyReport
 var hist=(r[1].reports||[]).map(function(d){return{rowIdx:d.id,tanggal:String(d.report_date).slice(0,10),mingguKe:d.week_no||1,hariKe:d.day_no||1,lokasiProject:d.site_name,picIncharge:d.pic_name,jumlahTim:d.manpower,progress:(d.progress_total||0)+'%',aktivitas:d.activity,rencanaBesok:d.tomorrow_plan,kendala:d.obstacle,solusi:d.solution,stagesDataJson:d.matrix||{}};});
 return _api('users',{}).then(function(u){var list=(u.users||[]).map(function(x){return{username:x.username,pin:'🔒 terenkripsi',role:x.role==='Admin'?'Super Admin':(x.role==='Lapangan'?'PIC Lapangan':(x.role==='Viewer'?'Operator':x.role)),lokasiAkses:x.site_name||'ALL'};});return{success:true,masterData:master,history:hist,usersList:list};}).catch(function(){return{success:true,masterData:master,history:hist,usersList:[]};});}));};
 o.submitDailyReport=function(pl){done(_api('sites').then(function(r){var site=(r.sites||[]).filter(function(x){return x.name===pl.lokasiProject;})[0];if(!site)throw new Error('Site tidak ditemukan');
-return _api('dailyReportCreate',{site_id:site.id,report_date:pl.tanggal,week_no:pl.mingguKe,day_no:pl.hariKe,pic_name:pl.picIncharge,manpower:pl.jumlahTim,activity:pl.aktivitas,tomorrow_plan:pl.rencanaBesok,obstacle:pl.kendala,solution:pl.solusi,progress_total:parseFloat(pl.progress)||0,matrix:pl.stagesDataJson});}).then(function(r){var txt='LAPORAN PROGRES HARIAN FSS TIS\nSite: '+pl.lokasiProject+'\nTanggal: '+pl.tanggal+' (Minggu '+pl.mingguKe+' Hari '+pl.hariKe+')\nPIC: '+pl.picIncharge+'\nTim Onsite: '+pl.jumlahTim+'\nProgres: '+(pl.progress||'0%')+'\nAktivitas: '+pl.aktivitas+'\nRencana Besok: '+pl.rencanaBesok+'\nKendala: '+(pl.kendala||'-')+'\nSolusi: '+(pl.solusi||'-');return{success:!!r.ok,history:[],reportText:txt};}));};
+return _api('dailyReportCreate',{site_id:site.id,report_date:pl.tanggal,week_no:pl.mingguKe,day_no:pl.hariKe,pic_name:pl.picIncharge,manpower:pl.jumlahTim,activity:pl.aktivitas,tomorrow_plan:pl.rencanaBesok,obstacle:pl.kendala,solution:pl.solusi,progress_total:parseFloat(pl.progress)||0,matrix:pl.stagesDataJson});}).then(function(r){var txt='*DAILY REPORT WORK PROGRESS — PROJECT FSS TIS*
+📁 *Nama Project:* '+(pl.namaPo||'PO-FSS-TIS 2026')+'
+📍 *Lokasi/Site:* '+pl.lokasiProject+'
+📄 *Scope Of Work:* '+(pl.sowMeta||'Instalasi Fire Suppression System (FSS) TIS')+'
+📅 *Waktu:* Tanggal '+pl.tanggal+' (Minggu Ke-'+pl.mingguKe+', Hari Ke-'+pl.hariKe+')
+👷‍♂️ *Tim Onsite:* '+pl.jumlahTim+' Org (PIC: '+pl.picIncharge+')
+📊 *Progres Aktual Terkini:* '+(pl.progress||'0%')+'
+
+*Aktivitas Hari Ini:*
+'+pl.aktivitas+'
+
+*Rencana Besok:*
+'+pl.rencanaBesok+'
+
+⚠️ *Kendala Lapangan:*
+'+(pl.kendala||'-')+'
+
+💡 *Solusi / Tindak Lanjut:*
+'+(pl.solusi||'-')+'
+
+Terima Kasih.';return{success:!!r.ok,history:[],reportText:txt};}));};
 o.simpanAkunUser=function(pl){if(pl.pin&&pl.pin.indexOf('terenkripsi')>=0)pl.pin='';var role=pl.role==='Super Admin'?'Admin':(pl.role==='PIC Lapangan'?'Lapangan':'Viewer');done(_api('userSave',{username:pl.username,name:pl.username,password:pl.pin,role:role,siteName:pl.lokasiAkses}).then(function(r){if(r.error)return{success:false,error:r.error};return _api('users',{}).then(function(u){var list=(u.users||[]).map(function(x){return{username:x.username,pin:'🔒 terenkripsi',role:x.role==='Admin'?'Super Admin':(x.role==='Lapangan'?'PIC Lapangan':(x.role==='Viewer'?'Operator':x.role)),lokasiAkses:x.site_name||'ALL'};});return{success:true,usersList:list};});}));};
 o.sendToTelegramBackend=function(){done(Promise.resolve({success:true}));};
 o.hapusAkunUser=function(username){done(_api('users',{}).then(function(u){var t=(u.users||[]).filter(function(x){return x.username===String(username).toLowerCase();})[0];if(!t)return{success:false,error:'User tidak ditemukan'};return _api('userDelete',{id:t.id}).then(function(r){if(r.error)return{success:false,error:r.error};return _api('users',{}).then(function(u2){var list=(u2.users||[]).map(function(x){return{username:x.username,pin:'🔒 terenkripsi',role:x.role==='Admin'?'Super Admin':(x.role==='Lapangan'?'PIC Lapangan':(x.role==='Viewer'?'Operator':x.role)),lokasiAkses:x.site_name||'ALL'};});return{success:true,usersList:list};});});}));};
