@@ -610,8 +610,8 @@ actions.siteUpdate = async (ctx) => {
   if (!f.name) throw new ApiError(400, 'Nama site wajib diisi.');
   try {
     await q(`UPDATE sites SET code=$2,name=$3,region=$4,treg=$5,address=$6,lat=$7,lng=$8,
-      boq_indoor=$9,boq_outdoor=$10,boq_acs=$11,team_id=$12,sort=$13,updated_at=now() WHERE id=$1`,
-      [id, f.code, f.name, f.region, f.treg, f.address, f.lat, f.lng, f.boq_indoor, f.boq_outdoor, f.boq_acs, f.team_id, f.sort]);
+      boq_indoor=$9,boq_outdoor=$10,boq_acs=$11,team_id=$12,sort=$13,po_name=COALESCE($14,po_name),sow=COALESCE($15,sow),telegram_chat_id=COALESCE($16,telegram_chat_id),updated_at=now() WHERE id=$1`,
+      [id, f.code, f.name, f.region, f.treg, f.address, f.lat, f.lng, f.boq_indoor, f.boq_outdoor, f.boq_acs, f.team_id, f.sort, ctx.body.po_name||null, ctx.body.sow||null, ctx.body.telegram_chat_id||null]);
   } catch (e) {
     if (String(e.message).includes('unique') || e.code === '23505') throw new ApiError(409, 'Nama site sudah ada.');
     throw e;
