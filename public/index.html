@@ -89,6 +89,12 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:18px}
 .region-donuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px}
 .region-donut{text-align:center;padding:8px 4px;border-radius:12px;transition:transform .25s ease}
 .region-donut:hover{transform:translateY(-3px)}
+
+body.fs-mode nav.tabs,body.fs-mode footer{display:none}
+body.fs-mode main{max-width:none;padding:18px 22px}
+body.fs-mode .card{box-shadow:0 10px 30px rgba(16,42,54,.14)}
+body.fs-mode #leaflet-map{height:56vh}
+.fs-btn{position:fixed;right:18px;bottom:18px;z-index:70;background:linear-gradient(120deg,#0b5563,#14b8a6);color:#fff;border:none;border-radius:999px;padding:13px 20px;font-weight:800;box-shadow:0 10px 26px rgba(8,60,70,.4);animation:floaty 4s ease-in-out infinite}
 @media(max-width:640px){.gantt-row{grid-template-columns:1fr}.slider-row{grid-template-columns:96px 1fr 64px}
 header.top h1{font-size:16px}main{padding:10px}.card{padding:12px}}
 </style>
@@ -243,6 +249,10 @@ function renderShell(content){
     requestAnimationFrame(step);
   });
 }
+document.addEventListener('fullscreenchange',function(){
+  if(!document.fullscreenElement)document.body.classList.remove('fs-mode');
+  setTimeout(function(){if(state._leafletMap)state._leafletMap.invalidateSize();},350);
+});
 function loading(){renderShell('<div class="card">Memuat data…</div>');}
 function showError(e){renderShell('<div class="card"><div class="err">'+esc(e.message||e)+'</div>'+
   '<button class="btn secondary" onclick="App.go(state.view)">Coba lagi</button></div>');}
@@ -372,7 +382,8 @@ function renderDashboard(){
 
   var donutC=2*Math.PI*52, donutOff=donutC*(1-Math.min(100,k.overallProgress)/100);
   h+='<div class="card hero"><div class="flex"><div><h2>Manajemen Proyek SFF TIS — Tahap 1</h2>'+
-    '<div class="muted">29 STO se-Indonesia · progres, material, dokumen, dan peta site dalam satu dashboard</div></div>'+
+    '<div class="muted">29 STO se-Indonesia · progres, material, dokumen, dan peta site dalam satu dashboard</div>'+
+    '<p style="margin:12px 0 0"><button class="btn" style="background:#f59e0b;border-color:#f59e0b;color:#451a03" onclick="App.fullscreen()">⛶ Layar penuh presentasi</button></p></div>'+
     '<span class="spacer"></span><div class="donut-wrap"><svg class="donut" width="128" height="128" viewBox="0 0 128 128">'+
     '<circle cx="64" cy="64" r="52" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="13"/>'+
     '<circle cx="64" cy="64" r="52" fill="none" stroke="#fbbf24" stroke-width="13" stroke-linecap="round" '+
@@ -1111,6 +1122,13 @@ var App={
         });
     }
     if(p)p.catch(showError);
+  },
+  fullscreen:function(){
+    if(document.fullscreenElement){document.exitFullscreen();document.body.classList.remove('fs-mode');return;}
+    document.body.classList.add('fs-mode');
+    var el=document.documentElement;
+    if(el.requestFullscreen)el.requestFullscreen().catch(function(){});
+    setTimeout(function(){if(state._leafletMap)state._leafletMap.invalidateSize();},450);
   },
   simulationSeed:function(){
     if(!state._simSeedArm){state._simSeedArm=true;toast('Klik sekali lagi tombol Isi simulasi untuk memastikan. Data contoh bertanda [SIMULASI].');return;}
