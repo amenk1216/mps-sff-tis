@@ -361,8 +361,8 @@ function initLeafletMap(sites){
       if(state._leafletMap){state._leafletMap.remove();state._leafletMap=null;}
       var map=L.map(el,{scrollWheelZoom:false}).setView([-2.5,118],5);
       state._leafletMap=map;
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-        attribution:'&copy; OpenStreetMap',maxZoom:18}).addTo(map);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
+        attribution:'&copy; OpenStreetMap &copy; CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
       var bounds=[];
       sites.forEach(function(s){
         var lat=s.lat,lng=s.lng;
@@ -469,7 +469,7 @@ function renderDashboard(){
     var frac=contrib[i]/contribTotal, C2=2*Math.PI*58, len=Math.max(0,frac*C2-3);
     segHtml+='<circle class="seg" data-tip="'+x[0]+' · rata-rata '+fmtPct(x[1])+' · bobot '+x[2]+' · kontribusi '+fmtPct(contrib[i])+'" cx="80" cy="80" r="58" fill="none" stroke="'+x[3]+'" stroke-width="26" '+
       'stroke-dasharray="'+len.toFixed(1)+' '+(C2-len).toFixed(1)+'" stroke-dashoffset="'+(-acc*C2).toFixed(1)+'" transform="rotate(-90 80 80)">'+
-      '<animate attributeName="stroke-dasharray" from="0 '+C2.toFixed(1)+'" to="'+len.toFixed(1)+' '+(C2-len).toFixed(1)+'" dur="1.2s" fill="freeze"/></circle>';
+      '</circle>';
     acc+=frac;
     legendHtml+='<div class="legend-item" data-tip="'+x[0]+' · rata-rata '+fmtPct(x[1])+'"><span style="width:14px;height:14px;border-radius:4px;background:'+x[3]+';display:inline-block"></span>'+
       '<strong>'+x[0]+'</strong><span class="muted">rata-rata '+fmtPct(x[1])+' · bobot '+x[2]+'</span><span class="spacer"></span><strong>'+fmtPct(contrib[i])+'</strong></div>';
