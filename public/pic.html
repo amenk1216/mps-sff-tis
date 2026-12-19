@@ -1,14 +1,23 @@
 <!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Laporan PIC FSS TIS</title><style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#eef2f5;color:#17242e}
-header{background:linear-gradient(135deg,#0b5563,#0e7490);color:#fff;padding:22px 18px}
-header h1{margin:0;font-size:26px}header p{margin:5px 0 0;opacity:.9}
-main{max-width:760px;margin:18px auto;padding:0 14px 30px}.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 8px 28px rgba(0,0,0,.08);margin-bottom:16px}
-label{display:block;font-weight:700;font-size:13px;margin:13px 0 5px}input,select,textarea{width:100%;padding:12px;border:1px solid #d7e0e7;border-radius:10px;font:inherit}
-button{width:100%;padding:14px;border:0;border-radius:11px;background:#d97706;color:#fff;font-weight:800;font-size:16px;margin-top:18px}
-button.secondary{background:#0b5563}.muted{color:#5d6d7a}.row{border-top:1px solid #e5edf2;padding:12px 0}.badge{display:inline-block;background:#fef3c7;color:#92400e;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;background:radial-gradient(700px 400px at 15% -5%,rgba(225,29,72,.35),transparent),radial-gradient(700px 400px at 90% 0,rgba(14,116,144,.45),transparent);pointer-events:none}
+header{position:relative;padding:28px 20px 10px;max-width:860px;margin:auto}
+.logo{display:flex;gap:14px;align-items:center}.flame{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#e11d48,#f59e0b);display:grid;place-items:center;font-size:27px;box-shadow:0 12px 30px rgba(225,29,72,.4)}
+header h1{margin:0;font-size:28px;letter-spacing:.2px}header p{margin:4px 0 0;color:#94a3b8}
+main{position:relative;max-width:860px;margin:14px auto;padding:0 16px 36px}
+.card{background:rgba(30,41,59,.82);backdrop-filter:blur(14px);border:1px solid rgba(148,163,184,.22);border-radius:20px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.35);margin-bottom:16px;animation:up .5s ease both}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+h2{margin:0 0 6px}label{display:block;font-weight:700;font-size:13px;margin:15px 0 6px;color:#cbd5e1}
+input,select,textarea{width:100%;padding:13px 14px;border:1px solid rgba(148,163,184,.35);border-radius:12px;font:inherit;background:rgba(15,23,42,.65);color:#f8fafc;outline:none;transition:.2s}
+input:focus,select:focus,textarea:focus{border-color:#fb7185;box-shadow:0 0 0 4px rgba(225,29,72,.18)}
+button{width:100%;padding:15px;border:0;border-radius:13px;background:linear-gradient(135deg,#e11d48,#f59e0b);color:#fff;font-weight:800;font-size:16px;margin-top:20px;cursor:pointer;box-shadow:0 12px 28px rgba(225,29,72,.35);transition:.2s}
+button:hover{transform:translateY(-1px)}button.secondary{background:rgba(148,163,184,.16);box-shadow:none;color:#e2e8f0}
+.muted{color:#94a3b8}.row{border-top:1px solid rgba(148,163,184,.2);padding:13px 0}
+.badge{display:inline-block;background:rgba(245,158,11,.18);color:#fbbf24;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:800}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:640px){.grid{grid-template-columns:1fr}header h1{font-size:23px}}
 </style></head><body>
-<header><h1>Laporan PIC FSS TIS</h1><p>Laporan harian lapangan, langsung terhubung ke MPS FSS-TIS</p></header>
+<header><div class="logo"><div class="flame">🔥</div><div><h1>PROJECT FSS TIS</h1><p>Laporan progres harian PIC · terhubung MPS FSS-TIS</p></div></div></header>
 <main><div id="root"><div class="card">Memuat…</div></div></main>
 <script>
 var root=document.getElementById('root'),user=null,sites=[];
