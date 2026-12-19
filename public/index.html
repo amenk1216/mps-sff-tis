@@ -81,6 +81,14 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:18px}
 .pin-pulse{fill:none;stroke:#d97706;stroke-width:2;animation:pinPulse 2.2s ease-out infinite;pointer-events:none}
 .map-label{font-size:9px;font-weight:800;fill:#083c46;paint-order:stroke;stroke:#fff;stroke-width:2.6px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#leaflet-map{height:430px;border-radius:12px;z-index:1}
+.pin-div{background:transparent;border:none}
+.pin-dot{width:30px;height:30px;border-radius:50%;color:#fff;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);position:relative}
+.pin-dot:after{content:attr(data-pct);position:absolute;left:32px;top:5px;background:rgba(8,60,70,.88);color:#fff;padding:1px 6px;border-radius:999px;font-size:10px;white-space:nowrap}
+.region-donuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px}
+.region-donut{text-align:center;padding:8px 4px;border-radius:12px;transition:transform .25s ease}
+.region-donut:hover{transform:translateY(-3px)}
 @media(max-width:640px){.gantt-row{grid-template-columns:1fr}.slider-row{grid-template-columns:96px 1fr 64px}
 header.top h1{font-size:16px}main{padding:10px}.card{padding:12px}}
 </style>
@@ -267,10 +275,17 @@ function sCurveSvg(targets, snapshots){
     var seg=pts.filter(function(p){return p[key]!=null;});
     if(!seg.length)return '';
     var d=seg.map(function(p,i){return (i?'L':'M')+X(new Date(p.d).getTime()).toFixed(1)+' '+Y(p[key]).toFixed(1);}).join(' ');
-    var s='<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2.5"'+(dash?' stroke-dasharray="6 4"':'')+'/>';
+    var s='';
+    if(key==='act'&&seg.length>1){
+      s+='<path d="'+d+' L'+X(new Date(seg[seg.length-1].d).getTime()).toFixed(1)+' '+Y(0)+' L'+X(new Date(seg[0].d).getTime()).toFixed(1)+' '+Y(0)+' Z" fill="rgba(20,184,166,.16)" stroke="none"/>';
+    }
+    s+='<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"'+(dash?' stroke-dasharray="7 5"':'')+'>'+
+      '<animate attributeName="stroke-dashoffset" from="40" to="0" dur="1.2s" fill="freeze"/></path>';
     seg.forEach(function(p){
-      s+='<circle cx="'+X(new Date(p.d).getTime())+'" cy="'+Y(p[key])+'" r="4" fill="'+color+'"><title>'+
-        esc(p.label)+' · '+fmtDate(p.d)+' · '+fmtPct(p[key])+'</title></circle>';
+      var px=X(new Date(p.d).getTime()), py=Y(p[key]);
+      s+='<circle cx="'+px+'" cy="'+py+'" r="4.5" fill="#fff" stroke="'+color+'" stroke-width="2.5"><title>'+
+        esc(p.label)+' · '+fmtDate(p.d)+' · '+fmtPct(p[key])+'</title></circle>'+
+        '<text x="'+px+'" y="'+(py+(key==='act'?-10:16))+'" font-size="10" font-weight="700" fill="'+color+'" text-anchor="middle">'+Math.round(p[key])+'%</text>';
     });
     return s;
   }
@@ -305,6 +320,41 @@ function mapSvg(sites){
   });
   h+='</svg><p class="muted">Titik bernomor sesuai urutan site, angka di samping titik adalah progres site. Hijau ≥75%, biru ≥50%, oranye ≥25%, merah di bawah 25%. Arahkan kursor ke titik untuk nama STO.</p>';
   return h;
+}
+
+function initLeafletMap(sites){
+  var el=document.getElementById('leaflet-map');
+  if(!el)return;
+  function fallback(){el.style.display='none';var f=document.getElementById('map-fallback');if(f)f.style.display='block';}
+  function build(){
+    try{
+      if(state._leafletMap){state._leafletMap.remove();state._leafletMap=null;}
+      var map=L.map(el,{scrollWheelZoom:false}).setView([-2.5,118],5);
+      state._leafletMap=map;
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+        attribution:'&copy; OpenStreetMap',maxZoom:18}).addTo(map);
+      var bounds=[];
+      sites.forEach(function(s){
+        var lat=s.lat,lng=s.lng;
+        if((lat==null||lng==null)&&STO_COORD[s.name]){lat=STO_COORD[s.name][0];lng=STO_COORD[s.name][1];}
+        if(lat==null||lng==null)return;
+        var col=s.weighted>=75?'#16a34a':s.weighted>=50?'#0e7490':s.weighted>=25?'#d97706':'#dc2626';
+        var icon=L.divIcon({className:'pin-div',html:'<div class="pin-dot" data-pct="'+Math.round(s.weighted)+'%" style="background:'+col+'">'+s.sort+'</div>',iconSize:[30,30],iconAnchor:[15,15]});
+        L.marker([lat,lng],{icon:icon}).addTo(map)
+          .bindPopup('<strong>'+s.sort+'. '+esc(s.name)+'</strong><br>'+esc(s.region)+' · TREG '+esc(s.treg)+
+            '<br>Progres <strong>'+fmtPct(s.weighted)+'</strong><br>'+esc(s.team_name||'Tim belum ditentukan'));
+        bounds.push([lat,lng]);
+      });
+      if(bounds.length)map.fitBounds(bounds,{padding:[36,36]});
+      setTimeout(function(){map.invalidateSize();},250);
+    }catch(e){fallback();}
+  }
+  if(window.L){build();return;}
+  var css=document.createElement('link');css.rel='stylesheet';
+  css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(css);
+  var js=document.createElement('script');js.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+  js.onload=build;js.onerror=fallback;document.head.appendChild(js);
+  setTimeout(function(){if(!window.L)fallback();},6000);
 }
 function renderDashboard(){
   var d=state.dash,k=d.kpi;
@@ -343,19 +393,64 @@ function renderDashboard(){
     '<div class="card kpi c4"><div class="lbl">Kelengkapan dokumen</div><div class="num count" data-count="'+k.docPercent+'" data-suffix="%">0%</div>'+
       '<div class="bar amber"><i style="width:'+Math.min(100,k.docPercent)+'%"></i></div>'+
       '<div class="muted">'+fmtNum(k.docFilled)+' dari '+fmtNum(k.docTotal)+' slot (site × kategori A–I)</div></div></div>';
+  var lastSnap=d.snapshots.length?d.snapshots[d.snapshots.length-1]:null;
+  var deviasi=lastSnap?(lastSnap.actual_percent-lastSnap.planned_percent):0;
+  var siteSelesai=d.sites.filter(function(x){return x.weighted>=100;}).length;
+  var targetNow=lastSnap?lastSnap.planned_percent:0;
+  var siteTerlambat=d.sites.filter(function(x){return targetNow>0&&x.weighted<targetNow-5;}).length;
+  h+='<div class="grid kpi">'+
+    '<div class="card kpi c2"><div class="lbl">Deviasi terhadap rencana</div><div class="num" style="color:'+(deviasi>=0?'#15803d':'#b91c1c')+'">'+(deviasi>=0?'+':'')+fmtPct(deviasi)+'</div>'+
+      '<div class="muted">'+(lastSnap?esc(lastSnap.week_label)+' · rencana '+fmtPct(lastSnap.planned_percent)+' · aktual '+fmtPct(lastSnap.actual_percent):'Belum ada snapshot')+'</div></div>'+
+    '<div class="card kpi c1"><div class="lbl">Site selesai</div><div class="num count" data-count="'+siteSelesai+'">0</div>'+
+      '<div class="muted">progres 100% dari '+fmtNum(k.totalSites)+' site</div></div>'+
+    '<div class="card kpi c3"><div class="lbl">Site terlambat</div><div class="num count" data-count="'+siteTerlambat+'" style="color:'+(siteTerlambat?'#b91c1c':'#15803d')+'">0</div>'+
+      '<div class="muted">deviasi di bawah -5% dari rencana minggu ini</div></div></div>';
 
   h+='<div class="grid two"><div class="card"><h2>Kurva S — target vs aktual</h2>'+sCurveSvg(d.targets,d.snapshots)+'</div>';
   h+='<div class="card"><h2>Progres per region</h2>';
   if(!d.regionProgress.length)h+='<p class="muted">Tidak ada site pada filter ini.</p>';
-  var regionColors=['#0e7490','#16a34a','#d97706','#dc2626','#7c3aed','#0284c7','#db2777','#65a30d'];
+  var regionColors=['#0e7490','#16a34a','#d97706','#7c3aed','#db2777','#0284c7','#65a30d','#dc2626'];
+  h+='<div class="region-donuts">';
   d.regionProgress.forEach(function(r,ri){
-    h+='<div class="region-row" style="margin-bottom:12px;--rc:'+regionColors[ri%regionColors.length]+'"><div class="flex"><strong style="color:'+regionColors[ri%regionColors.length]+'">● '+esc(r.region)+'</strong>'+
-      '<span class="muted">'+r.count+' site</span><span class="spacer"></span><strong>'+fmtPct(r.progress)+'</strong></div>'+
-      '<div class="bar"><i style="width:'+Math.min(100,r.progress)+'%"></i></div></div>';
+    var col=regionColors[ri%regionColors.length], C=2*Math.PI*40, off=C*(1-Math.min(100,r.progress)/100);
+    h+='<div class="region-donut"><svg width="104" height="104" viewBox="0 0 104 104">'+
+      '<circle cx="52" cy="52" r="40" fill="none" stroke="#e5edf1" stroke-width="11"/>'+
+      '<circle cx="52" cy="52" r="40" fill="none" stroke="'+col+'" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" transform="rotate(-90 52 52)">'+
+      '<animate attributeName="stroke-dashoffset" from="'+C.toFixed(1)+'" to="'+off.toFixed(1)+'" dur="1.3s" fill="freeze"/></circle>'+
+      '<text x="52" y="50" text-anchor="middle" font-size="17" font-weight="800" fill="'+col+'">'+fmtPct(r.progress)+'</text>'+
+      '<text x="52" y="66" text-anchor="middle" font-size="9" fill="#5d6d7a">aktual</text></svg>'+
+      '<div><strong>'+esc(r.region)+'</strong></div><div class="muted">'+r.count+' site</div></div>';
   });
+  h+='</div>';
   h+='</div></div>';
 
-  h+='<div class="card"><h2>Peta site</h2>'+mapSvg(d.sites)+'<h3>Daftar site per region</h3>';
+  h+='<div class="grid two"><div class="card"><h2>Lokasi site</h2>'+
+    '<p class="muted">Warna titik menunjukkan status progres. Angka di samping titik adalah progres site. Geser dan zoom peta untuk detail.</p>'+
+    '<div class="flex" style="margin-bottom:8px"><span class="badge green">● ≥75% sesuai</span><span class="badge">● ≥50% berjalan</span>'+
+    '<span class="badge amber">● ≥25% waspada</span><span class="badge red">● &lt;25% terlambat</span></div>'+
+    '<div id="leaflet-map"></div><div id="map-fallback" style="display:none">'+mapSvg(d.sites)+'</div></div>';
+  var layoutDocs=d.mediaDocs.filter(function(x){return x.category==='F';});
+  var fotoDocs=d.mediaDocs.filter(function(x){return x.category==='G';});
+  h+='<div class="card"><h2>Layout ABD</h2><p class="muted">As Built Drawing per site (kategori F).</p>';
+  if(layoutDocs.length){
+    layoutDocs.forEach(function(doc){
+      h+='<div style="border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center;margin-bottom:10px">'+
+        '<div style="font-size:34px">📄</div><strong>'+esc(doc.name)+'</strong>'+
+        '<div class="muted">'+esc(doc.site_name)+' · '+fmtDate(doc.created_at)+'</div>'+
+        '<div class="flex" style="justify-content:center;margin-top:10px"><button class="btn secondary small" onclick="App.previewDoc('+doc.id+')">Muat pratinjau</button>'+
+        (doc.drive_url?'<a class="btn small" target="_blank" rel="noopener" href="'+esc(doc.drive_url)+'">Lihat layout</a>':'')+'</div></div>';
+    });
+  } else h+='<p class="muted">Belum ada Layout ABD. Unggah lewat menu Dokumen kategori F — Layout ABD.</p>';
+  h+='<h3>Dokumentasi pekerjaan</h3><p class="muted">Foto instalasi per site (kategori G).</p>';
+  if(fotoDocs.length){
+    fotoDocs.forEach(function(doc){
+      h+='<div class="flex" style="border-bottom:1px solid var(--line);padding:8px 0"><span>🖼️ <strong>'+esc(doc.name)+'</strong></span>'+
+        '<span class="muted">'+esc(doc.site_name)+' · '+fmtDate(doc.created_at)+'</span><span class="spacer"></span>'+
+        '<button class="btn secondary small" onclick="App.previewDoc('+doc.id+')">Pratinjau</button></div>';
+    });
+  } else h+='<p class="muted">Belum ada dokumentasi foto. Upload foto lewat menu Dokumen kategori G — Foto Instalasi.</p>';
+  h+='</div></div>';
+  h+='<div class="card"><h2>Daftar site per region</h2>';
   var byRegion={};
   d.sites.forEach(function(s){(byRegion[s.region]=byRegion[s.region]||[]).push(s);});
   Object.keys(byRegion).forEach(function(region){
@@ -372,7 +467,7 @@ function renderDashboard(){
   h+='</div>';
 
   // Foto instalasi & layout ABD
-  h+='<div class="card"><h2>Foto instalasi (G) &amp; Layout ABD (F)</h2>';
+  h+='<div class="card" style="display:none"><h2>Foto instalasi (G) &amp; Layout ABD (F)</h2>';
   if(!d.mediaDocs.length)h+='<p class="muted">Belum ada berkas kategori F/G pada filter ini. Unggah lewat menu Dokumen.</p>';
   else{
     h+='<div class="table-wrap"><table><tr><th>Berkas</th><th>Site</th><th>Kategori</th><th>Tanggal</th><th></th></tr>';
@@ -442,6 +537,7 @@ function renderDashboard(){
       '<button class="btn small">Buat kode presentasi</button></form><div id="pres-list" style="margin-top:12px"></div></div>';
   }
   renderShell(h);
+  initLeafletMap(d.sites);
   var sf=$('snap-form');
   if(sf)sf.addEventListener('submit',function(ev){ev.preventDefault();var f=new FormData(sf);
     api('snapshotSave',{week_label:f.get('week_label'),week_date:f.get('week_date'),
