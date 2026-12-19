@@ -1572,7 +1572,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     google.script.run.withSuccessHandler(res => {
       if (res.success) {
         dbCache_Master = res.masterData || {};
-        dbCache_History = res.history || [];
+        dbCache_History = (res.history || []).filter(function(r){return !sessionData.lokasiAkses || sessionData.lokasiAkses.toUpperCase()==='ALL' || String(r.lokasiProject||'').toLowerCase()===sessionData.lokasiAkses.toLowerCase();});
         dbCache_Users = res.usersList || [];
 
         populateDropdowns();
