@@ -229,6 +229,19 @@ async function ensureSchema() {
       solution TEXT NOT NULL DEFAULT '', tomorrow_plan TEXT NOT NULL DEFAULT '',
       target_date DATE, notes TEXT NOT NULL DEFAULT '', telegram_sent BOOLEAN NOT NULL DEFAULT FALSE,
       created_by TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`ALTER TABLE sites ADD COLUMN IF NOT EXISTS po_name TEXT NOT NULL DEFAULT ''`);
+    await q(`ALTER TABLE sites ADD COLUMN IF NOT EXISTS sow TEXT NOT NULL DEFAULT ''`);
+    await q(`ALTER TABLE sites ADD COLUMN IF NOT EXISTS telegram_chat_id TEXT NOT NULL DEFAULT ''`);
+    await q(`CREATE TABLE IF NOT EXISTS boq_items (
+      id SERIAL PRIMARY KEY, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+      number TEXT NOT NULL DEFAULT '', name TEXT NOT NULL, target DOUBLE PRECISION NOT NULL DEFAULT 0,
+      category TEXT NOT NULL DEFAULT 'FSS', weight DOUBLE PRECISION NOT NULL DEFAULT 0,
+      is_header BOOLEAN NOT NULL DEFAULT FALSE, sort INT NOT NULL DEFAULT 999,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`ALTER TABLE daily_reports ADD COLUMN IF NOT EXISTS week_no INT NOT NULL DEFAULT 1`);
+    await q(`ALTER TABLE daily_reports ADD COLUMN IF NOT EXISTS day_no INT NOT NULL DEFAULT 1`);
+    await q(`ALTER TABLE daily_reports ADD COLUMN IF NOT EXISTS progress_total DOUBLE PRECISION NOT NULL DEFAULT 0`);
+    await q(`ALTER TABLE daily_reports ADD COLUMN IF NOT EXISTS matrix JSONB NOT NULL DEFAULT '{}'::jsonb`);
     // Seed 29 site Tahap 1 bila tabel sites kosong.
     const c = await q('SELECT COUNT(*)::int AS n FROM sites');
     if (c.rows[0].n === 0) {
@@ -963,6 +976,21 @@ async function sendTelegram(text) {
     return r.ok;
   } catch (e) { return false; }
 }
+actions.boqItems = async (ctx) => {
+  requireUserRead(ctx.auth);
+  const r = await q('SELECT * FROM boq_items WHERE site_id=$1 ORDER BY sort,id', [parseInt(ctx.body.site_id,10)]);
+  return { items: r.rows };
+};
+actions.boqSave = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  const siteId = parseInt(ctx.body.site_id,10), items = Array.isArray(ctx.body.items)?ctx.body.items:[];
+  await q('DELETE FROM boq_items WHERE site_id=$1',[siteId]);
+  for (let i=0;i<items.length;i++){ const d=items[i]; if(!cleanStr(d.name,300)) continue;
+    await q(`INSERT INTO boq_items (site_id,number,name,target,category,weight,is_header,sort)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,[siteId,cleanStr(d.number,20),cleanStr(d.name,300),
+      Number(d.target)||0,cleanStr(d.category,40)||'FSS',Number(d.weight)||0,!!d.is_header,i]); }
+  return { ok:true };
+};
 actions.dailyReports = async (ctx) => {
   requireUserRead(ctx.auth);
   const r = await q(`SELECT d.*, s.name AS site_name, s.region FROM daily_reports d
@@ -978,13 +1006,13 @@ actions.dailyReportCreate = async (ctx) => {
   const date = cleanStr(b.report_date, 10) || new Date().toISOString().slice(0, 10);
   const ins = await q(`INSERT INTO daily_reports
     (site_id, report_date, pic_name, pic_phone, weather, activity, manpower, status,
-     obstacle, solution, tomorrow_plan, target_date, notes, created_by)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+     obstacle, solution, tomorrow_plan, target_date, notes, created_by, week_no, day_no, progress_total, matrix)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb) RETURNING id`,
     [siteId, date, cleanStr(b.pic_name, 120) || ctx.auth.user.name, cleanStr(b.pic_phone, 40),
      cleanStr(b.weather, 40), cleanStr(b.activity, 2000), Math.max(0, parseInt(b.manpower, 10) || 0),
      cleanStr(b.status, 40) || 'On Track', cleanStr(b.obstacle, 2000), cleanStr(b.solution, 2000),
      cleanStr(b.tomorrow_plan, 2000), cleanStr(b.target_date, 10) || null,
-     cleanStr(b.notes, 2000), ctx.auth.user.username]);
+     cleanStr(b.notes, 2000), ctx.auth.user.username, Math.max(1,parseInt(b.week_no,10)||1), Math.max(1,parseInt(b.day_no,10)||1), Number(b.progress_total)||0, JSON.stringify(b.matrix||{})]);
   const text = 'LAPORAN HARIAN FSS TIS\nSite: ' + site.name + '\nTanggal: ' + date +
     '\nPIC: ' + (cleanStr(b.pic_name, 120) || ctx.auth.user.name) +
     '\nAktivitas: ' + cleanStr(b.activity, 500) + '\nManpower: ' + (parseInt(b.manpower, 10) || 0) +
