@@ -323,6 +323,15 @@ function requireRead(auth) {
   if (!CAN_READ.includes(auth.user.role)) throw new ApiError(403, 'Tidak diizinkan.');
   return auth.user;
 }
+/** Baca khusus akun login. Sesi presentasi hanya boleh dashboard (+ pratinjau Layout/Foto). */
+function requireUserRead(auth) {
+  requireAuth(auth);
+  if (auth.kind === 'presentation') {
+    throw new ApiError(403, 'Mode presentasi hanya untuk melihat dashboard.');
+  }
+  if (!CAN_READ.includes(auth.user.role)) throw new ApiError(403, 'Tidak diizinkan.');
+  return auth.user;
+}
 
 /* ---------------- Google Drive via Apps Script ---------------- */
 function driveConfigured() {
@@ -517,7 +526,9 @@ actions.dashboard = async (ctx) => {
       FROM documents d JOIN sites s ON s.id=d.site_id
       WHERE d.category IN ('F','G') AND d.site_id = ANY($1::int[])
       ORDER BY d.created_at DESC LIMIT 60`, [ids]);
-    mediaDocs = md.rows;
+    mediaDocs = ctx.auth.kind === 'presentation'
+      ? md.rows.map((d) => ({ ...d, drive_url: null }))
+      : md.rows;
   }
   const sim = await q(`SELECT value FROM settings WHERE key='simulation'`);
   return {
@@ -538,7 +549,7 @@ actions.dashboard = async (ctx) => {
 };
 
 /* ---- masterdata: site, tim, target, bobot, pengguna ---- */
-actions.sites = async (ctx) => { requireRead(ctx.auth); return { sites: await listSites(), weights: await getWeights() }; };
+actions.sites = async (ctx) => { requireUserRead(ctx.auth); return { sites: await listSites(), weights: await getWeights() }; };
 
 function siteFields(b) {
   const lat = b.lat === '' || b.lat == null ? null : Number(b.lat);
@@ -647,7 +658,7 @@ actions.siteImportCsv = async (ctx) => {
   return { created, updated, skipped, errors };
 };
 actions.exportSitesCsv = async (ctx) => {
-  requireRead(ctx.auth);
+  requireUserRead(ctx.auth);
   const sites = await listSites();
   return { filename: 'site-mps-sff-tis.csv', csv: toCsv(
     ['no', 'kode', 'nama', 'region', 'treg', 'alamat', 'lat', 'lng', 'boq_indoor', 'boq_outdoor', 'boq_acs', 'tim'],
@@ -655,7 +666,7 @@ actions.exportSitesCsv = async (ctx) => {
       s.boq_indoor, s.boq_outdoor, s.boq_acs, s.team_name])) };
 };
 actions.exportProgressCsv = async (ctx) => {
-  requireRead(ctx.auth);
+  requireUserRead(ctx.auth);
   const weights = await getWeights();
   const sites = await listSites();
   return { filename: 'progres-mps-sff-tis.csv', csv: toCsv(
@@ -665,7 +676,7 @@ actions.exportProgressCsv = async (ctx) => {
 };
 
 actions.teams = async (ctx) => {
-  requireRead(ctx.auth);
+  requireUserRead(ctx.auth);
   const r = await q('SELECT * FROM teams ORDER BY name ASC');
   return { teams: r.rows };
 };
@@ -785,7 +796,7 @@ actions.userDelete = async (ctx) => {
 
 /* ---- dokumen & generator ---- */
 actions.documents = async (ctx) => {
-  requireRead(ctx.auth);
+  requireUserRead(ctx.auth);
   const where = []; const params = [];
   if (toInt(ctx.body.siteId)) { params.push(toInt(ctx.body.siteId)); where.push(`d.site_id=$${params.length}`); }
   if (CATEGORIES[cleanStr(ctx.body.category, 1)]) { params.push(cleanStr(ctx.body.category, 1)); where.push(`d.category=$${params.length}`); }
@@ -838,6 +849,9 @@ actions.documentDownload = async (ctx) => {
   const r = await q('SELECT * FROM documents WHERE id=$1', [toInt(ctx.body.id)]);
   if (!r.rows.length) throw new ApiError(404, 'Dokumen tidak ditemukan.');
   const d = r.rows[0];
+  if (ctx.auth.kind === 'presentation' && !['F', 'G'].includes(d.category)) {
+    throw new ApiError(403, 'Mode presentasi hanya untuk melihat dashboard.');
+  }
   if (!d.drive_file_id) throw new ApiError(404, 'Berkas ini tidak memiliki rujukan Google Drive.');
   const got = await driveCall({ op: 'download', fileId: d.drive_file_id });
   return { name: got.name || d.name, mime: got.mime || d.mime, base64: got.base64, size: Number(d.size) };
@@ -1050,7 +1064,7 @@ actions.progressUpdate = async (ctx) => {
   return { site: { ...updated, weighted: weightedProgress(updated, weights) } };
 };
 actions.progressHistory = async (ctx) => {
-  requireRead(ctx.auth);
+  requireUserRead(ctx.auth);
   const params = []; let where = '';
   if (toInt(ctx.body.siteId)) { params.push(toInt(ctx.body.siteId)); where = 'WHERE h.site_id=$1'; }
   const r = await q(`SELECT h.*, s.name AS site_name FROM progress_history h
@@ -1063,7 +1077,7 @@ actions.progressHistory = async (ctx) => {
 };
 
 actions.materials = async (ctx) => {
-  requireRead(ctx.auth);
+  requireUserRead(ctx.auth);
   const params = []; let where = '';
   if (toInt(ctx.body.siteId)) { params.push(toInt(ctx.body.siteId)); where = 'WHERE m.site_id=$1'; }
   const r = await q(`SELECT m.*, s.name AS site_name FROM materials m
@@ -1094,7 +1108,7 @@ actions.materialDelete = async (ctx) => {
   return { ok: true };
 };
 actions.documentMatrix = async (ctx) => {
-  requireRead(ctx.auth);
+  requireUserRead(ctx.auth);
   const sites = await listSites();
   const d = await q(`SELECT site_id, category, COUNT(*)::int AS n FROM documents GROUP BY site_id, category`);
   const matrix = {};
@@ -1198,7 +1212,7 @@ function normalizeTask(t) {
   };
 }
 actions.tasks = async (ctx) => {
-  requireRead(ctx.auth);
+  requireUserRead(ctx.auth);
   const r = await q(`SELECT t.*, s.name AS site_name, tm.name AS team_name FROM tasks t
     LEFT JOIN sites s ON s.id=t.site_id LEFT JOIN teams tm ON tm.id=t.team_id
     ORDER BY t.planned_start ASC NULLS LAST, t.id ASC LIMIT 1000`);
@@ -1232,7 +1246,7 @@ actions.taskDelete = async (ctx) => {
   return { ok: true };
 };
 actions.exportTasksCsv = async (ctx) => {
-  requireRead(ctx.auth);
+  requireUserRead(ctx.auth);
   const { tasks } = await actions.tasks(ctx);
   return { filename: 'timeplan-mps-sff-tis.csv', csv: toCsv(
     ['tugas', 'site', 'tim', 'fase', 'rencana_mulai', 'rencana_selesai', 'aktual_mulai', 'aktual_selesai', 'progres_%', 'catatan'],
