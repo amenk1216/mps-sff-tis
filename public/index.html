@@ -95,13 +95,24 @@ body.fs-mode main{max-width:none;padding:18px 22px}
 body.fs-mode .card{box-shadow:0 10px 30px rgba(16,42,54,.14)}
 body.fs-mode #leaflet-map{height:56vh}
 .fs-btn{position:fixed;right:18px;bottom:18px;z-index:70;background:linear-gradient(120deg,#0b5563,#14b8a6);color:#fff;border:none;border-radius:999px;padding:13px 20px;font-weight:800;box-shadow:0 10px 26px rgba(8,60,70,.4);animation:floaty 4s ease-in-out infinite}
+
+.donut-svg{transition:transform .35s cubic-bezier(.34,1.56,.64,1),filter .35s ease;cursor:pointer}
+.donut-svg:hover{transform:scale(1.14) rotate(3deg);filter:drop-shadow(0 12px 18px rgba(8,60,70,.35))}
+.donut-svg .ring{transition:stroke-width .3s ease}
+.donut-svg:hover .ring{stroke-width:15}
+.region-donut:hover{background:#f3fbfc;box-shadow:0 10px 24px rgba(16,42,54,.12)}
+.seg{transition:transform .3s ease,opacity .3s ease,filter .3s ease;transform-origin:80px 80px;cursor:pointer}
+.seg:hover{transform:scale(1.07);filter:brightness(1.15) drop-shadow(0 6px 10px rgba(0,0,0,.3))}
+#chart-tip{position:fixed;pointer-events:none;background:rgba(8,60,70,.94);color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;box-shadow:0 10px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .15s ease;z-index:90;white-space:nowrap}
+.legend-item{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;transition:background .2s ease,transform .2s ease;cursor:pointer}
+.legend-item:hover{background:#eef7f9;transform:translateX(4px)}
 @media(max-width:640px){.gantt-row{grid-template-columns:1fr}.slider-row{grid-template-columns:96px 1fr 64px}
 header.top h1{font-size:16px}main{padding:10px}.card{padding:12px}}
 </style>
 </head>
 <body>
 <div id="root"><main><div class="card">Memuat aplikasi…</div></main></div>
-<div id="toast" role="status"></div>
+<div id="toast" role="status"></div><div id="chart-tip"></div>
 <div class="modal" id="modal"><div class="box" id="modal-box"></div></div>
 <script>
 'use strict';
@@ -237,6 +248,15 @@ function renderShell(content){
   });
   h+='</nav><main>'+content+'</main><footer>MPS SFF-TIS · Berkas tersimpan di Google Drive administrator</footer>';
   $('root').innerHTML=h;
+  var tip=document.getElementById('chart-tip');
+  document.querySelectorAll('[data-tip]').forEach(function(el){
+    el.addEventListener('mousemove',function(ev){
+      if(!tip)return;
+      tip.textContent=el.getAttribute('data-tip');
+      tip.style.left=(ev.clientX+16)+'px';tip.style.top=(ev.clientY+16)+'px';tip.style.opacity='1';
+    });
+    el.addEventListener('mouseleave',function(){if(tip)tip.style.opacity='0';});
+  });
   document.querySelectorAll('.count').forEach(function(el){
     var target=parseFloat(el.getAttribute('data-count'))||0, suffix=el.getAttribute('data-suffix')||'';
     var start=null;
@@ -384,10 +404,10 @@ function renderDashboard(){
   h+='<div class="card hero"><div class="flex"><div><h2>Manajemen Proyek SFF TIS — Tahap 1</h2>'+
     '<div class="muted">29 STO se-Indonesia · progres, material, dokumen, dan peta site dalam satu dashboard</div>'+
     '<p style="margin:12px 0 0"><button class="btn" style="background:#f59e0b;border-color:#f59e0b;color:#451a03" onclick="App.fullscreen()">⛶ Layar penuh presentasi</button></p></div>'+
-    '<span class="spacer"></span><div class="donut-wrap"><svg class="donut" width="128" height="128" viewBox="0 0 128 128">'+
+    '<span class="spacer"></span><div class="donut-wrap"><svg class="donut donut-svg" data-tip="Progres keseluruhan '+fmtPct(k.overallProgress)+'" width="128" height="128" viewBox="0 0 128 128">'+
     '<circle cx="64" cy="64" r="52" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="13"/>'+
     '<circle cx="64" cy="64" r="52" fill="none" stroke="#fbbf24" stroke-width="13" stroke-linecap="round" '+
-    'stroke-dasharray="'+donutC.toFixed(1)+'" stroke-dashoffset="'+donutOff.toFixed(1)+'" transform="rotate(-90 64 64)">'+
+    'class="ring" stroke-dasharray="'+donutC.toFixed(1)+'" stroke-dashoffset="'+donutOff.toFixed(1)+'" transform="rotate(-90 64 64)">'+
     '<animate attributeName="stroke-dashoffset" from="'+donutC.toFixed(1)+'" to="'+donutOff.toFixed(1)+'" dur="1.4s" fill="freeze"/></circle>'+
     '<text x="64" y="62" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">'+fmtPct(k.overallProgress)+'</text>'+
     '<text x="64" y="80" text-anchor="middle" font-size="11" fill="#d7f3f8">progres keseluruhan</text></svg></div></div></div>';
@@ -424,9 +444,9 @@ function renderDashboard(){
   h+='<div class="region-donuts">';
   d.regionProgress.forEach(function(r,ri){
     var col=regionColors[ri%regionColors.length], C=2*Math.PI*40, off=C*(1-Math.min(100,r.progress)/100);
-    h+='<div class="region-donut"><svg width="104" height="104" viewBox="0 0 104 104">'+
+    h+='<div class="region-donut"><svg class="donut-svg" data-tip="'+esc(r.region)+' · '+r.count+' site · aktual '+fmtPct(r.progress)+'" width="104" height="104" viewBox="0 0 104 104">'+
       '<circle cx="52" cy="52" r="40" fill="none" stroke="#e5edf1" stroke-width="11"/>'+
-      '<circle cx="52" cy="52" r="40" fill="none" stroke="'+col+'" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" transform="rotate(-90 52 52)">'+
+      '<circle class="ring" cx="52" cy="52" r="40" fill="none" stroke="'+col+'" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" transform="rotate(-90 52 52)">'+
       '<animate attributeName="stroke-dashoffset" from="'+C.toFixed(1)+'" to="'+off.toFixed(1)+'" dur="1.3s" fill="freeze"/></circle>'+
       '<text x="52" y="50" text-anchor="middle" font-size="17" font-weight="800" fill="'+col+'">'+fmtPct(r.progress)+'</text>'+
       '<text x="52" y="66" text-anchor="middle" font-size="9" fill="#5d6d7a">aktual</text></svg>'+
@@ -434,6 +454,32 @@ function renderDashboard(){
   });
   h+='</div>';
   h+='</div></div>';
+
+  var stageAvg={persiapan:0,instalasi:0,pengujian:0,dokumentasi:0};
+  d.sites.forEach(function(x){stageAvg.persiapan+=x.prog_persiapan||0;stageAvg.instalasi+=x.prog_instalasi||0;
+    stageAvg.pengujian+=x.prog_pengujian||0;stageAvg.dokumentasi+=x.prog_dokumentasi||0;});
+  var nSites=Math.max(1,d.sites.length);
+  Object.keys(stageAvg).forEach(function(key){stageAvg[key]=stageAvg[key]/nSites;});
+  var stages=[['Persiapan',stageAvg.persiapan,d.weights.persiapan,'#0e7490'],['Instalasi',stageAvg.instalasi,d.weights.instalasi,'#16a34a'],
+    ['Pengujian',stageAvg.pengujian,d.weights.pengujian,'#d97706'],['Dokumentasi',stageAvg.dokumentasi,d.weights.dokumentasi,'#7c3aed']];
+  var contrib=stages.map(function(x){return x[1]*x[2]/100;});
+  var contribTotal=Math.max(0.01,contrib.reduce(function(a,b){return a+b;},0));
+  var acc=0, segHtml='', legendHtml='';
+  stages.forEach(function(x,i){
+    var frac=contrib[i]/contribTotal, C2=2*Math.PI*58, len=Math.max(0,frac*C2-3);
+    segHtml+='<circle class="seg" data-tip="'+x[0]+' · rata-rata '+fmtPct(x[1])+' · bobot '+x[2]+' · kontribusi '+fmtPct(contrib[i])+'" cx="80" cy="80" r="58" fill="none" stroke="'+x[3]+'" stroke-width="26" '+
+      'stroke-dasharray="'+len.toFixed(1)+' '+(C2-len).toFixed(1)+'" stroke-dashoffset="'+(-acc*C2).toFixed(1)+'" transform="rotate(-90 80 80)">'+
+      '<animate attributeName="stroke-dasharray" from="0 '+C2.toFixed(1)+'" to="'+len.toFixed(1)+' '+(C2-len).toFixed(1)+'" dur="1.2s" fill="freeze"/></circle>';
+    acc+=frac;
+    legendHtml+='<div class="legend-item" data-tip="'+x[0]+' · rata-rata '+fmtPct(x[1])+'"><span style="width:14px;height:14px;border-radius:4px;background:'+x[3]+';display:inline-block"></span>'+
+      '<strong>'+x[0]+'</strong><span class="muted">rata-rata '+fmtPct(x[1])+' · bobot '+x[2]+'</span><span class="spacer"></span><strong>'+fmtPct(contrib[i])+'</strong></div>';
+  });
+  h+='<div class="card"><h2>Komposisi progres per tahap</h2>'+
+    '<p class="muted">Arahkan kursor ke segmen donat atau legenda — segmen membesar dan detailnya muncul mengikuti kursor.</p>'+
+    '<div class="donut-wrap"><svg class="donut-svg" width="210" height="210" viewBox="0 0 160 160">'+segHtml+
+    '<text x="80" y="76" text-anchor="middle" font-size="21" font-weight="800" fill="#0b5563">'+fmtPct(k.overallProgress)+'</text>'+
+    '<text x="80" y="94" text-anchor="middle" font-size="10" fill="#5d6d7a">keseluruhan</text></svg>'+
+    '<div style="flex:1;min-width:260px">'+legendHtml+'</div></div></div>';
 
   h+='<div class="grid two"><div class="card"><h2>Lokasi site</h2>'+
     '<p class="muted">Warna titik menunjukkan status progres. Angka di samping titik adalah progres site. Geser dan zoom peta untuk detail.</p>'+
