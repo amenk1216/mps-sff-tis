@@ -2590,13 +2590,5 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
 </script>
 
 
-<script>
-(function(){function show(){var h=document.querySelector('h1');if(!h||document.getElementById('hdrStats'))return;
-var logo=document.createElement('div');logo.textContent='🛡️🔥';logo.style.cssText='font-size:44px;text-align:center;line-height:1';h.parentNode.insertBefore(logo,h);
-var d=document.createElement('div');d.id='hdrStats';d.style.cssText='display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:12px 0 4px;font:700 13px Inter,system-ui';
-d.innerHTML='<span style="background:rgba(225,29,72,.12);border:1px solid rgba(225,29,72,.4);border-radius:999px;padding:7px 14px">🏢 29 Site Tahap 1</span><span style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.4);border-radius:999px;padding:7px 14px">📝 Laporan PIC Harian</span><span style="background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.45);border-radius:999px;padding:7px 14px">📊 Progres BoQ Terukur</span>';
-h.parentNode.insertBefore(d,h.nextSibling);}
-var i=setInterval(function(){show();if(document.getElementById('hdrStats'))clearInterval(i);},600);setTimeout(function(){clearInterval(i);},15000);})();
-</script>
 </body>
 </html>
