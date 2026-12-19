@@ -21,10 +21,21 @@ body.light header p{color:#5d6d7a}body.light .card{background:rgba(255,255,255,.
 body.light label{color:#334155}body.light input,body.light select,body.light textarea{background:#fff;color:#17242e;border-color:#cbd5e1}
 body.light .muted{color:#64748b}body.light .row{border-color:#e2e8f0}
 .themebtn{width:auto;margin:0;padding:10px 14px;font-size:14px;background:rgba(148,163,184,.18);box-shadow:none;color:inherit}
+.tabbtn{margin:0;padding:14px 8px;font-size:14px}header{max-width:1100px}main{max-width:1100px}
 </style></head><body>
-<header><div class="logo"><div class="flame">🔥</div><div><h1>PROJECT FSS TIS</h1><p>Laporan progres harian PIC · terhubung MPS FSS-TIS</p></div><button class="themebtn" onclick="toggleTheme()" id="themeBtn">☀️ Terang</button></div></header>
+<header><div style="text-align:center"><span class="badge">🔥 PROJECT FSS TIS • MONITORING SYSTEM</span><h1 style="margin-top:12px">PROJECT FSS TIS (FIRE SUPPRESSION SYSTEM)</h1><p style="color:#f59e0b;font-weight:800;letter-spacing:1px">LAPORAN PROGRES HARIAN, KURVA-S & BOQ TRACKER</p></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px"><span class="badge" id="clock">--:--:-- WIB</span><span id="picAktif" class="muted">PIC Aktif: -</span><span><button class="themebtn" onclick="toggleTheme()" id="themeBtn">🌓 Mode Tema</button> <button class="themebtn" style="background:#e11d48;color:#fff" onclick="logout()">Logout</button></span></div>
+<nav style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:16px;background:rgba(0,0,0,.35);padding:8px;border-radius:16px">
+<button class="tabbtn" id="tab-input" onclick="showTab('input')">📝 INPUT LAPORAN</button>
+<button class="tabbtn secondary" id="tab-dash" onclick="showTab('dash')">📊 DASHBOARD & KURVA</button>
+<button class="tabbtn secondary" id="tab-admin" onclick="showTab('admin')">⚙️ ADMIN & LOGISTIK</button></nav></header>
 <main><div id="root"><div class="card">Memuat…</div></div></main>
 <script>
+setInterval(function(){var d=new Date();var el=document.getElementById('clock');if(el)el.textContent=d.toLocaleTimeString('id-ID')+' WIB';},1000);
+function showTab(t){['input','dash','admin'].forEach(function(x){var b=document.getElementById('tab-'+x);if(b)b.className='tabbtn'+(x===t?'':' secondary');});
+ var dash=document.getElementById('dashCard'),adm=document.getElementById('adminCard'),inp=document.getElementById('inputCard');
+ if(inp)inp.style.display=t==='input'?'':'none';if(dash)dash.style.display=t==='dash'?'':'none';if(adm)adm.style.display=t==='admin'?'':'none';}
+
 function toggleTheme(){var l=document.body.classList.toggle('light');localStorage.setItem('picTheme',l?'light':'dark');document.getElementById('themeBtn').textContent=l?'🌙 Gelap':'☀️ Terang';}
 if(localStorage.getItem('picTheme')==='light'){document.body.classList.add('light');setTimeout(function(){document.getElementById('themeBtn').textContent='🌙 Gelap';},0);}
 
@@ -36,14 +47,16 @@ document.getElementById('f').onsubmit=function(e){e.preventDefault();var f=new F
 function load(){Promise.all([api('sites'),api('dailyReports')]).then(function(r){sites=r[0].sites;render(r[1].reports);}).catch(function(e){login(e.message);});}
 function render(reports){var today=new Date().toISOString().slice(0,10);
 var h='<div class="card"><b>'+esc(user?user.name:'PIC')+'</b> <span class="badge">'+esc(user?user.role:'')+'</span><button class="secondary" onclick="logout()">Keluar</button></div>';
-h+='<div class="card"><h2>Input laporan harian</h2><form id="rf"><label>Site</label><select name="site_id" required>'+sites.map(function(s){return '<option value="'+s.id+'">'+esc(s.sort+'. '+s.name+' ('+s.region+')')+'</option>';}).join('')+'</select>';
+h+='<div class="card" id="inputCard"><h2>Input laporan harian</h2><form id="rf"><label>Site</label><select name="site_id" required>'+sites.map(function(s){return '<option value="'+s.id+'">'+esc(s.sort+'. '+s.name+' ('+s.region+')')+'</option>';}).join('')+'</select>';
 h+='<label>Minggu ke</label><input name="week_no" type="number" min="1" value="1"><label>Hari ke</label><input name="day_no" type="number" min="1" value="1"><label>Tanggal</label><input name="report_date" type="date" value="'+today+'" required><label>Nama PIC</label><input name="pic_name" value="'+esc(user?user.name:'')+'" required>';
 h+='<label>No. HP / WhatsApp</label><input name="pic_phone"><label>Cuaca</label><select name="weather"><option>Cerah</option><option>Berawan</option><option>Mendung</option><option>Hujan Ringan</option><option>Hujan Deras</option></select>';
 h+='<label>Jumlah manpower</label><input name="manpower" type="number" min="0" value="0"><label>Status</label><select name="status"><option>On Track</option><option>Ahead</option><option>Delay</option><option>Hold</option></select>';
 h+='<div id="boq"><p class="muted">Memuat BoQ site…</p></div><label>Aktivitas harian</label><textarea name="activity" rows="3" required></textarea><label>Kendala</label><textarea name="obstacle" rows="2"></textarea><label>Solusi</label><textarea name="solution" rows="2"></textarea><label>Rencana besok</label><textarea name="tomorrow_plan" rows="2"></textarea><label>Keterangan</label><textarea name="notes" rows="2"></textarea>';
 h+='<button>Simpan & Kirim Laporan</button></form></div>';
+h+='<div class="card" id="dashCard" style="display:none"><h2>Dashboard & Kurva</h2><p class="muted">Ringkasan site dari laporan PIC yang masuk ke MPS FSS-TIS.</p><div class="grid">'+sites.map(function(s){var last=reports.filter(function(r){return r.site_name===s.name;})[0];return '<div class="card" style="margin:0"><span class="badge">'+(last?Number(last.progress_total||0).toFixed(2):'0.00')+'%</span><h3>'+esc(s.name)+'</h3><p class="muted">PIC: '+(last?esc(last.pic_name):'-')+'</p></div>';}).join('')+'</div></div>';
+h+='<div class="card" id="adminCard" style="display:none"><h2>Admin & Logistik</h2><p class="muted">Registrasi site, PO, SOW, Telegram Chat ID, user PIC, dan BoQ diatur administrator di MPS FSS-TIS agar data satu pintu.</p></div>';
 h+='<div class="card"><h2>Riwayat laporan</h2>'+(reports.length?reports.map(function(r){return '<div class="row"><b>'+esc(r.site_name)+'</b> · '+esc(String(r.report_date).slice(0,10))+'<br>'+esc(r.activity)+'<br><span class="muted">'+esc(r.pic_name)+' · '+esc(r.status)+' · Telegram '+(r.telegram_sent?'terkirim':'belum')+'</span></div>';}).join(''):'<p class="muted">Belum ada laporan.</p>')+'</div>';
-root.innerHTML=h;
+root.innerHTML=h;var pa=document.getElementById('picAktif');if(pa&&user)pa.textContent='PIC Aktif: '+user.name+' ('+user.role+')';
 loadBoq();
 document.querySelector('select[name=site_id]').onchange=loadBoq;
 document.getElementById('rf').onsubmit=function(e){e.preventDefault();var o={};new FormData(e.target).forEach(function(v,k){o[k]=v;});
