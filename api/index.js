@@ -64,7 +64,7 @@ function weightedProgress(site, weights) {
 }
 function validatePassword(password, username) {
   const p = String(password || '');
-  if (p.length < 12) return 'Password minimal 12 karakter.';
+  if (p.length < 4) return 'PIN minimal 4 karakter.';
   if (COMMON_PASSWORDS.has(p.toLowerCase())) return 'Password terlalu umum. Pilih password lain yang lebih kuat.';
   if (username && p.toLowerCase() === String(username).toLowerCase()) return 'Password tidak boleh sama dengan username.';
   if (/^(.)\1+$/.test(p)) return 'Password terlalu mudah ditebak.';
