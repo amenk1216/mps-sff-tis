@@ -983,6 +983,11 @@ actions.boqItems = async (ctx) => {
   const r = await q('SELECT * FROM boq_items WHERE site_id=$1 ORDER BY sort,id', [parseInt(ctx.body.site_id,10)]);
   return { items: r.rows };
 };
+actions.boqAll = async (ctx) => {
+  requireUserRead(ctx.auth);
+  const r = await q('SELECT * FROM boq_items ORDER BY site_id, sort, id');
+  return { items: r.rows };
+};
 actions.boqSave = async (ctx) => {
   requireRole(ctx.auth, CAN_MANAGE);
   const siteId = parseInt(ctx.body.site_id,10), items = Array.isArray(ctx.body.items)?ctx.body.items:[];
@@ -1075,6 +1080,17 @@ actions.simulationSeed = async (ctx) => {
         VALUES ($1,$2,'Lainnya',$3,$4,$5,'[SIMULASI] Data contoh project FSS',$6)`,
         [site.id, m[0], m[1], m[2], m[3], user.username]);
     }
+    await q(`DELETE FROM boq_items WHERE site_id=$1 AND name LIKE '[SIMULASI]%'`, [site.id]);
+    const boqSim = [
+      ['A','[SIMULASI] FIRE SUPPRESSION SYSTEM (FSS TIS)',0,'FSS',0,true],
+      ['1','[SIMULASI] Panel kontrol FSS',1,'FSS',25,false],
+      ['2','[SIMULASI] Detektor asap',indoor+outdoor,'FSS',30,false],
+      ['3','[SIMULASI] Tabung gas inert',acs+1,'FSS',25,false],
+      ['4','[SIMULASI] Nozzle dan pipa distribusi',indoor,'FSS',20,false],
+    ];
+    for (let i=0;i<boqSim.length;i++){ const b=boqSim[i];
+      await q(`INSERT INTO boq_items (site_id,number,name,target,category,weight,is_header,sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [site.id,b[0],b[1],b[2],b[3],b[4],b[5],i]); }
     await q(`DELETE FROM tasks WHERE site_id=$1 AND title LIKE '[SIMULASI]%'`, [site.id]);
     const start = new Date(Date.UTC(2026, 10, 2 + (site.sort % 20)));
     const end = new Date(start.getTime() + 45 * 864e5);
@@ -1109,6 +1125,7 @@ actions.simulationSeed = async (ctx) => {
 actions.simulationClear = async (ctx) => {
   requireRole(ctx.auth, ['Admin']);
   await q(`DELETE FROM materials WHERE notes LIKE '[SIMULASI]%'`);
+  await q(`DELETE FROM boq_items WHERE name LIKE '[SIMULASI]%'`);
   await q(`DELETE FROM tasks WHERE title LIKE '[SIMULASI]%' OR notes LIKE '[SIMULASI]%'`);
   await q(`DELETE FROM weekly_targets WHERE week_label LIKE '[SIMULASI]%'`);
   await q(`DELETE FROM snapshots WHERE week_label LIKE '[SIMULASI]%'`);
