@@ -86,7 +86,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:18px}
 .pin-div{background:transparent;border:none}
 .pin-dot{width:30px;height:30px;border-radius:50%;color:#fff;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);position:relative}
 .pin-dot:after{content:attr(data-pct);position:absolute;left:32px;top:5px;background:rgba(8,60,70,.88);color:#fff;padding:1px 6px;border-radius:999px;font-size:10px;max-width:240px;white-space:normal;line-height:1.35}
-.region-donuts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.region-donuts{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .region-donut{text-align:center;padding:6px 2px;border-radius:12px;transition:transform .25s ease,background .25s ease,box-shadow .25s ease}
 .region-donut:hover{transform:translateY(-3px)}
 
@@ -107,7 +107,7 @@ body.fs-mode #leaflet-map{height:56vh}
 .legend-item{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;transition:background .2s ease,transform .2s ease;cursor:pointer}
 .legend-item:hover{background:#eef7f9;transform:translateX(4px)}
 
-.grid.main{grid-template-columns:2fr 1fr;align-items:stretch}.grid.main>.card{display:flex;flex-direction:column}.grid.main>.card>svg{flex:1;width:100%}
+.grid.main{grid-template-columns:3fr 2fr;align-items:stretch}.grid.main>.card{display:flex;flex-direction:column}.grid.main>.card>svg{flex:1;width:100%}
 @media(max-width:900px){.grid.main{grid-template-columns:1fr}}
 .curve-pt{transition:r .25s ease;cursor:pointer}
 .curve-pt:hover{r:8}
@@ -297,7 +297,7 @@ function sCurveSvg(targets, snapshots){
   pts.sort(function(a,b){return a.d<b.d?-1:1;});
   if(!pts.length) return '<p class="muted">Belum ada target mingguan/snapshot. '+
     (canManage()?'Tambahkan target di Masterdata, lalu simpan snapshot mingguan di bawah.':'')+'</p>';
-  var W=760,H=540,pl=46,pr=16,pt=22,pb=44,iw=W-pl-pr,ih=H-pt-pb;
+  var W=760,H=430,pl=46,pr=16,pt=22,pb=44,iw=W-pl-pr,ih=H-pt-pb;
   var times=pts.map(function(p){return new Date(p.d).getTime();});
   var minT=Math.min.apply(null,times),maxT=Math.max.apply(null,times);
   if(minT===maxT){minT-=86400000*3;maxT+=86400000*3;}
@@ -462,7 +462,7 @@ function renderDashboard(){
     var Co=2*Math.PI*44, Ci=2*Math.PI*32;
     var offO=Co*(1-Math.min(100,planNow)/100), offI=Ci*(1-Math.min(100,r.progress)/100);
     var dev=Math.round((r.progress-planNow)*100)/100;
-    h+='<div class="region-donut"><svg class="donut-svg" data-tip="'+esc(r.region)+' · Plan '+fmtPct(planNow)+' · Aktual '+fmtPct(r.progress)+' · Deviasi '+(dev>=0?'+':'')+fmtPct(dev)+'" width="96" height="96" viewBox="0 0 118 118">'+
+    h+='<div class="region-donut"><svg class="donut-svg" data-tip="'+esc(r.region)+' · Plan '+fmtPct(planNow)+' · Aktual '+fmtPct(r.progress)+' · Deviasi '+(dev>=0?'+':'')+fmtPct(dev)+'" width="78" height="78" viewBox="0 0 118 118">'+
       '<circle cx="59" cy="59" r="44" fill="none" stroke="#e5edf1" stroke-width="10"/>'+
       '<circle class="ring" cx="59" cy="59" r="44" fill="none" stroke="#2563eb" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+Co.toFixed(1)+'" stroke-dashoffset="'+offO.toFixed(1)+'" transform="rotate(-90 59 59)">'+
       '<animate attributeName="stroke-dashoffset" from="'+Co.toFixed(1)+'" to="'+offO.toFixed(1)+'" dur="1.3s" fill="freeze"/></circle>'+
@@ -472,7 +472,7 @@ function renderDashboard(){
       '<text x="59" y="58" text-anchor="middle" font-size="16" font-weight="800" fill="#c2410c">'+fmtPct(r.progress)+'</text>'+
       '<text x="59" y="73" text-anchor="middle" font-size="9" fill="#5d6d7a">aktual</text></svg>'+
       '<div><strong>'+esc(r.region)+'</strong></div><div class="muted">'+r.count+' site</div>'+
-      '<div style="font-size:12px"><span style="color:#2563eb;font-weight:700">P '+fmtPct(planNow)+'</span> '+
+      '<div style="font-size:10.5px;line-height:1.35"><span style="color:#2563eb;font-weight:700">P '+fmtPct(planNow)+'</span> '+
       '<span style="color:#ea580c;font-weight:700">A '+fmtPct(r.progress)+'</span> '+
       '<span style="color:'+(dev>=0?'#15803d':'#b91c1c')+';font-weight:700">D '+(dev>=0?'+':'')+fmtPct(dev)+'</span></div></div>';
   });
