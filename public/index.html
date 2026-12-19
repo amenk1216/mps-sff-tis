@@ -235,10 +235,10 @@ function renderAuth(error){
 
 function renderShell(content){
   var tabs=[['dashboard','Dashboard'],['monitoring','Monitoring'],['dokumen','Dokumen'],
-    ['laporan','Laporan PIC'],['timeplan','Timeplan'],['masterdata','Masterdata']];
+    ['timeplan','Timeplan'],['masterdata','Masterdata']];
   if(state.presentation) tabs=[['dashboard','Dashboard']];
-  else if(state.user&&state.user.role==='Lapangan') tabs=[['laporan','Laporan PIC'],['dokumen','Dokumen']];
-  else if(state.user&&state.user.role==='Viewer') tabs=[['dashboard','Dashboard'],['monitoring','Monitoring'],['laporan','Laporan PIC']];
+  else if(state.user&&state.user.role==='Lapangan') tabs=[['dokumen','Dokumen']];
+  else if(state.user&&state.user.role==='Viewer') tabs=[['dashboard','Dashboard'],['monitoring','Monitoring']];
   var h='<header class="top"><div><h1>MPS FSS-TIS</h1>'+
     '<div class="sub">Manajemen Proyek FSS TIS — Tahap 1</div></div><div class="userbox">';
   if(state.presentation){
