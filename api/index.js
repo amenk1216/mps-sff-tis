@@ -444,7 +444,7 @@ actions.setupAdmin = async (ctx) => {
   const name = cleanStr(ctx.body.name, 100);
   if (!/^[a-z0-9._-]{3,50}$/.test(username)) throw new ApiError(400, 'Username 3–50 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
   if (!name) throw new ApiError(400, 'Nama wajib diisi.');
-  if(!ctx.body.password){const ex=await q('SELECT id FROM users WHERE username=$1',[username]);if(ex.rows.length){await q('UPDATE users SET name=$2,role=$3,active=$4,updated_at=now() WHERE id=$1',[ex.rows[0].id,name,role,active]);return{id:ex.rows[0].id};}} const err = validatePassword(ctx.body.password, username);
+  if(!ctx.body.password){const ex=await q('SELECT id FROM users WHERE username=$1',[username]);if(ex.rows.length){await q('UPDATE users SET name=$2,role=$3,active=$4,site_id=$5,updated_at=now() WHERE id=$1',[ex.rows[0].id,name,role,active,siteId]);return{id:ex.rows[0].id};}} const err = validatePassword(ctx.body.password, username);
   if (err) throw new ApiError(400, err);
   const { salt, hash } = hashPassword(ctx.body.password);
   const r = await q(`INSERT INTO users (username, name, password_hash, salt, role)
@@ -765,15 +765,14 @@ actions.weightsUpdate = async (ctx) => {
 
 actions.users = async (ctx) => {
   requireRole(ctx.auth, ['Admin']);
-  const r = await q(`SELECT id, username, name, role, active, locked_until, created_at
-    FROM users ORDER BY username ASC`);
+  const r = await q(`SELECT u.id, u.username, u.name, u.role, u.active, u.locked_until, u.created_at, s.name AS site_name FROM users u LEFT JOIN sites s ON s.id=u.site_id ORDER BY u.username ASC`);
   return { users: r.rows };
 };
 actions.userSave = async (ctx) => {
   const admin = requireRole(ctx.auth, ['Admin']);
   const name = cleanStr(ctx.body.name, 100);
   const role = ROLES.includes(ctx.body.role) ? ctx.body.role : 'Viewer';
-  const active = ctx.body.active !== false;
+  const active = ctx.body.active !== false; let siteId=null; if(ctx.body.siteName && ctx.body.siteName!=='ALL'){const sr=await q('SELECT id FROM sites WHERE name=$1',[ctx.body.siteName]); if(sr.rows.length) siteId=sr.rows[0].id;}
   if (!name) throw new ApiError(400, 'Nama wajib diisi.');
   if (toInt(ctx.body.id)) {
     const id = toInt(ctx.body.id);
@@ -797,7 +796,7 @@ actions.userSave = async (ctx) => {
   }
   const username = cleanStr(ctx.body.username, 50).toLowerCase();
   if (!/^[a-z0-9._-]{3,50}$/.test(username)) throw new ApiError(400, 'Username 3–50 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
-  if(!ctx.body.password){const ex=await q('SELECT id FROM users WHERE username=$1',[username]);if(ex.rows.length){await q('UPDATE users SET name=$2,role=$3,active=$4,updated_at=now() WHERE id=$1',[ex.rows[0].id,name,role,active]);return{id:ex.rows[0].id};}} const err = validatePassword(ctx.body.password, username);
+  if(!ctx.body.password){const ex=await q('SELECT id FROM users WHERE username=$1',[username]);if(ex.rows.length){await q('UPDATE users SET name=$2,role=$3,active=$4,site_id=$5,updated_at=now() WHERE id=$1',[ex.rows[0].id,name,role,active,siteId]);return{id:ex.rows[0].id};}} const err = validatePassword(ctx.body.password, username);
   if (err) throw new ApiError(400, err);
   const { salt, hash } = hashPassword(ctx.body.password);
   try {
