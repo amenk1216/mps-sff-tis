@@ -1,84 +1,2591 @@
-<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Laporan PIC FSS TIS</title><style>
-*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
-body:before{content:"";position:fixed;inset:0;background:radial-gradient(700px 400px at 15% -5%,rgba(225,29,72,.35),transparent),radial-gradient(700px 400px at 90% 0,rgba(14,116,144,.45),transparent);pointer-events:none}
-header{position:relative;padding:28px 20px 10px;max-width:860px;margin:auto}
-.logo{display:flex;gap:14px;align-items:center}.flame{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#e11d48,#f59e0b);display:grid;place-items:center;font-size:27px;box-shadow:0 12px 30px rgba(225,29,72,.4)}
-header h1{margin:0;font-size:28px;letter-spacing:.2px}header p{margin:4px 0 0;color:#94a3b8}
-main{position:relative;max-width:860px;margin:14px auto;padding:0 16px 36px}
-.card{background:rgba(30,41,59,.82);backdrop-filter:blur(14px);border:1px solid rgba(148,163,184,.22);border-radius:20px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.35);margin-bottom:16px;animation:up .5s ease both}
-@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-h2{margin:0 0 6px}label{display:block;font-weight:700;font-size:13px;margin:15px 0 6px;color:#cbd5e1}
-input,select,textarea{width:100%;padding:13px 14px;border:1px solid rgba(148,163,184,.35);border-radius:12px;font:inherit;background:rgba(15,23,42,.65);color:#f8fafc;outline:none;transition:.2s}
-input:focus,select:focus,textarea:focus{border-color:#fb7185;box-shadow:0 0 0 4px rgba(225,29,72,.18)}
-button{width:100%;padding:15px;border:0;border-radius:13px;background:linear-gradient(135deg,#e11d48,#f59e0b);color:#fff;font-weight:800;font-size:16px;margin-top:20px;cursor:pointer;box-shadow:0 12px 28px rgba(225,29,72,.35);transition:.2s}
-button:hover{transform:translateY(-1px)}button.secondary{background:rgba(148,163,184,.16);box-shadow:none;color:#e2e8f0}
-.muted{color:#94a3b8}.row{border-top:1px solid rgba(148,163,184,.2);padding:13px 0}
-.badge{display:inline-block;background:rgba(245,158,11,.18);color:#fbbf24;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:800}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:640px){.grid{grid-template-columns:1fr}header h1{font-size:23px}}
-body.light{background:#eef2f5;color:#17242e}body.light:before{background:radial-gradient(700px 400px at 15% -5%,rgba(225,29,72,.14),transparent),radial-gradient(700px 400px at 90% 0,rgba(14,116,144,.18),transparent)}
-body.light header p{color:#5d6d7a}body.light .card{background:rgba(255,255,255,.92);border-color:#d7e0e7;box-shadow:0 18px 44px rgba(15,23,42,.10)}
-body.light label{color:#334155}body.light input,body.light select,body.light textarea{background:#fff;color:#17242e;border-color:#cbd5e1}
-body.light .muted{color:#64748b}body.light .row{border-color:#e2e8f0}
-.themebtn{width:auto;margin:0;padding:10px 14px;font-size:14px;background:rgba(148,163,184,.18);box-shadow:none;color:inherit}
-.tabbtn{margin:0;padding:14px 8px;font-size:14px}header{max-width:1100px}main{max-width:1100px}
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PROJECT FSS TIS | REPORT PORTAL</title>
 
-body{background:#14090b}body:before{background:radial-gradient(900px 500px at 50% -10%,rgba(225,29,72,.28),transparent),radial-gradient(700px 400px at 90% 10%,rgba(245,158,11,.12),transparent)}
-header,main{max-width:1180px}.card{background:#201114;border-color:rgba(251,113,133,.28);border-radius:18px}
-label{color:#fb7185;text-transform:uppercase;letter-spacing:.6px;font-size:12px}
-input,select,textarea{background:#1d1015;border-color:rgba(251,113,133,.35);border-radius:10px;padding:14px}
-.grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
-h1{font-size:34px;font-weight:900}h2{color:#10b981;border-left:4px solid #10b981;padding-left:10px;text-transform:uppercase;letter-spacing:.5px;font-size:17px}
-.tabbtn{font-weight:900;letter-spacing:.4px}
-body.light{background:#fff7f7}body.light .card{background:#fff;border-color:#fecdd3}body.light input,body.light select,body.light textarea{background:#fff}
+  <!-- Font Inter untuk tipografi modern dan tajam -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
-body{padding:18px}header,main{max-width:1120px}header{border:1px solid rgba(251,113,133,.35);border-top:4px solid #e11d48;border-radius:20px;background:linear-gradient(180deg,#241016,#1a0e10);padding:26px 28px 20px;margin-top:6px}
-main{padding:0}.card{border-radius:18px;padding:26px;margin-top:16px}
-input,select,textarea{padding:15px 16px;border-radius:11px}
-button{border-radius:12px;padding:16px}
-.badge{background:rgba(225,29,72,.16);border:1px solid rgba(251,113,133,.5);color:#fb7185}
-</style></head><body>
-<header><div style="text-align:center"><span class="badge">🔥 PROJECT FSS TIS • MONITORING SYSTEM</span><h1 style="margin-top:12px">PROJECT FSS TIS (FIRE SUPPRESSION SYSTEM)</h1><p style="color:#f59e0b;font-weight:800;letter-spacing:1px">LAPORAN PROGRES HARIAN, KURVA-S & BOQ TRACKER</p></div>
-<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px"><span class="badge" id="clock">--:--:-- WIB</span><span id="picAktif" class="muted">PIC Aktif: -</span><span><button class="themebtn" onclick="toggleTheme()" id="themeBtn">🌓 Mode Tema</button> <button class="themebtn" style="background:#e11d48;color:#fff" onclick="logout()">Logout</button></span></div>
-<nav style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:16px;background:rgba(0,0,0,.35);padding:8px;border-radius:16px">
-<button class="tabbtn" id="tab-input" onclick="showTab('input')">📝 INPUT LAPORAN</button>
-<button class="tabbtn secondary" id="tab-dash" onclick="showTab('dash')">📊 DASHBOARD & KURVA</button>
-<button class="tabbtn secondary" id="tab-admin" onclick="showTab('admin')">⚙️ ADMIN & LOGISTIK</button></nav></header>
-<main><div id="root"><div class="card">Memuat…</div></div></main>
+  <!-- Library Chart.js untuk Grafik Kurva-S & Deviasi -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Library SheetJS untuk Export/Import Excel BoQ & Data Kurva -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS — TEMA BARU PROJECT FSS TIS (CRIMSON & WARM OBSIDIAN)
+       Dirancang berbeda dari tema biru slate pada Project EWS & FSS
+       ===================================================================== */
+    :root {
+      --bg-main: #120b0e;
+      --bg-card: #1d1217;
+      --card-sub-bg: rgba(36, 22, 28, 0.78);
+      --border-color: #3a242d;
+      --primary-accent: #e11d48;
+      --primary-accent-hover: #f43f5e;
+      --primary-glow: rgba(225, 29, 72, 0.30);
+      --secondary-accent: #f97316;
+      --text-gold: #fbbf24;
+      --text-heading: #fff1f2;
+      --text-light: #f8fafc;
+      --text-muted: #b89aa5;
+      --input-bg: #160d11;
+      --table-header-bg: #170e12;
+      --radius: 12px;
+      --success-color: #10b981;
+      --danger-color: #ef4444;
+      --gradient-brand: linear-gradient(135deg, #be123c 0%, #e11d48 55%, #f97316 100%);
+      --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.42);
+    }
+
+    /* Mode Terang (Warm Alabaster Crimson) */
+    [data-theme="light"] {
+      --bg-main: #faf5f7;
+      --bg-card: #ffffff;
+      --card-sub-bg: #fffbfc;
+      --border-color: #e9d5dc;
+      --primary-accent: #be123c;
+      --primary-accent-hover: #9f1239;
+      --primary-glow: rgba(190, 18, 60, 0.16);
+      --secondary-accent: #ea580c;
+      --text-gold: #b45309;
+      --text-heading: #1f1116;
+      --text-light: #2b1a20;
+      --text-muted: #6e5660;
+      --input-bg: #ffffff;
+      --table-header-bg: #f8edf0;
+      --radius: 12px;
+      --success-color: #059669;
+      --danger-color: #dc2626;
+      --gradient-brand: linear-gradient(135deg, #9f1239 0%, #be123c 60%, #ea580c 100%);
+      --shadow-card: 0 10px 28px rgba(159, 18, 57, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-main);
+      background-image:
+        radial-gradient(circle at top right, rgba(225, 29, 72, 0.10), transparent 42%),
+        radial-gradient(circle at bottom left, rgba(249, 115, 22, 0.07), transparent 40%);
+      color: var(--text-light);
+      margin: 0;
+      padding: 16px;
+      min-height: 100vh;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .container {
+      max-width: 1220px;
+      width: 100%;
+      margin: 0 auto;
+      background: var(--bg-card);
+      padding: 26px;
+      border-radius: 18px;
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .container::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: var(--gradient-brand);
+    }
+
+    /* =====================================================================
+       HEADER & BRANDING PROJECT FSS TIS
+       ===================================================================== */
+    .header-zone {
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(225, 29, 72, 0.14);
+      border: 1px solid rgba(225, 29, 72, 0.35);
+      color: var(--primary-accent);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .header-title {
+      font-size: 23px;
+      font-weight: 900;
+      color: var(--text-heading);
+      margin: 0 0 6px 0;
+      letter-spacing: 0.4px;
+    }
+
+    .header-subtitle {
+      color: var(--secondary-accent);
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 1.2px;
+      margin-bottom: 18px;
+      text-transform: uppercase;
+    }
+
+    .header-sub-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .live-clock-badge {
+      background: var(--input-bg);
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      color: var(--text-gold);
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* =====================================================================
+       TOMBOL & NAVIGASI TAB
+       ===================================================================== */
+    .btn-global {
+      background: var(--input-bg);
+      color: var(--text-light);
+      border: 1px solid var(--border-color);
+      padding: 10px 15px;
+      border-radius: var(--radius);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      justify-content: center;
+    }
+
+    .btn-global:hover {
+      border-color: var(--primary-accent);
+      box-shadow: 0 0 12px var(--primary-glow);
+      transform: translateY(-1px);
+    }
+
+    .btn-action-sm {
+      padding: 7px 12px;
+      font-size: 11px;
+      font-weight: 800;
+      border-radius: 8px;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s ease;
+    }
+
+    .btn-action-sm:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      background: var(--bg-main);
+      border-radius: var(--radius);
+      margin-bottom: 24px;
+      border: 1px solid var(--border-color);
+      padding: 5px;
+      gap: 6px;
+    }
+
+    .tab-link {
+      flex: 1;
+      text-align: center;
+      padding: 14px 12px;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      border-radius: 9px;
+      transition: all 0.22s ease;
+    }
+
+    .tab-link:hover:not(.active) {
+      color: var(--text-heading);
+      background: rgba(225, 29, 72, 0.08);
+    }
+
+    .tab-link.active {
+      color: #ffffff;
+      background: var(--gradient-brand);
+      box-shadow: 0 6px 16px var(--primary-glow);
+    }
+
+    /* =====================================================================
+       FORM, GRID & INPUT CONTROLS
+       ===================================================================== */
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .grid-3-project {
+      display: grid;
+      grid-template-columns: 1fr 2fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    label {
+      font-size: 11px;
+      font-weight: 800;
+      display: block;
+      margin-bottom: 6px;
+      color: var(--primary-accent);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      padding: 13px 14px;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      font-family: inherit;
+      font-size: 14px;
+      background-color: var(--input-bg);
+      color: var(--text-light);
+      transition: all 0.2s ease;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--primary-accent);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+
+    .input-highlight {
+      border-color: rgba(225, 29, 72, 0.55);
+      font-weight: 800;
+      background: rgba(225, 29, 72, 0.06);
+    }
+
+    .input-readonly {
+      background-color: rgba(0, 0, 0, 0.20);
+      color: var(--text-gold);
+      font-weight: 800;
+      border-color: rgba(251, 191, 36, 0.32);
+    }
+
+    [data-theme="light"] input,
+    [data-theme="light"] textarea,
+    [data-theme="light"] select {
+      color: #2b1a20;
+      background-color: #ffffff;
+      border: 1px solid #e2cad3;
+    }
+
+    [data-theme="light"] .input-highlight {
+      background-color: #fff1f4;
+      border-color: rgba(190, 18, 60, 0.45);
+    }
+
+    [data-theme="light"] .input-readonly {
+      background-color: #fef3c7;
+      color: #92400e;
+      border-color: rgba(180, 83, 9, 0.30);
+    }
+
+    [data-theme="light"] table td {
+      color: #2b1a20;
+    }
+
+    /* =====================================================================
+       CARD & KATEGORI BQ (FSS - EWS - APD)
+       ===================================================================== */
+    .card {
+      background: var(--card-sub-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+
+    .card-title {
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--text-heading);
+      margin-bottom: 16px;
+      border-left: 4px solid var(--primary-accent);
+      padding-left: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .cat-fss {
+      background: rgba(225, 29, 72, 0.16);
+      color: #fb7185;
+      border: 1px solid rgba(225, 29, 72, 0.38);
+    }
+
+    .cat-ews {
+      background: rgba(249, 115, 22, 0.16);
+      color: #fdba74;
+      border: 1px solid rgba(249, 115, 22, 0.38);
+    }
+
+    .cat-apd {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.38);
+    }
+
+    [data-theme="light"] .cat-fss { color: #be123c; background: #ffe4e6; }
+    [data-theme="light"] .cat-ews { color: #c2410c; background: #ffedd5; }
+    [data-theme="light"] .cat-apd { color: #047857; background: #d1fae5; }
+
+    .category-header {
+      padding: 11px 16px;
+      font-weight: 900;
+      font-size: 13px;
+      margin-top: 20px;
+      border-radius: 10px 10px 0 0;
+      text-transform: uppercase;
+      border-bottom: none;
+      letter-spacing: 0.5px;
+    }
+
+    /* =====================================================================
+       TABEL RESPONSIF
+       ===================================================================== */
+    .table-responsive {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .category-header + .table-responsive {
+      border-radius: 0 0 10px 10px;
+    }
+
+    table {
+      width: 100%;
+      min-width: 520px;
+      border-collapse: collapse;
+      background: var(--bg-card);
+      font-size: 13px;
+    }
+
+    th {
+      background-color: var(--table-header-bg);
+      color: var(--text-muted);
+      font-weight: 800;
+      padding: 13px 14px;
+      border-bottom: 2px solid var(--border-color);
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+    }
+
+    td {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: top;
+      line-height: 1.5;
+    }
+
+    tbody tr:hover {
+      background-color: rgba(225, 29, 72, 0.04);
+    }
+
+    .input-qty {
+      width: 100%;
+      max-width: 96px;
+      text-align: center;
+      font-weight: 900;
+      color: var(--text-gold);
+      padding: 8px;
+      border-radius: 8px;
+    }
+
+    /* =====================================================================
+       SUBMIT & ACTION BUTTONS
+       ===================================================================== */
+    .btn-submit {
+      background: var(--gradient-brand);
+      color: #ffffff;
+      border: none;
+      width: 100%;
+      padding: 15px 18px;
+      font-size: 14px;
+      font-weight: 900;
+      border-radius: var(--radius);
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: all 0.22s ease;
+      letter-spacing: 0.8px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 20px var(--primary-glow);
+    }
+
+    .btn-submit:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+      box-shadow: 0 10px 24px var(--primary-glow);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    /* =====================================================================
+       ADMIN MATRIX ROW & SUMMARY CARDS
+       ===================================================================== */
+    .admin-matrix-row {
+      display: grid;
+      grid-template-columns: 56px 2fr 78px 1fr 84px 90px auto;
+      gap: 8px;
+      align-items: end;
+      background: rgba(0, 0, 0, 0.10);
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px dashed var(--border-color);
+      margin-bottom: 10px;
+    }
+
+    .admin-matrix-row.is-header {
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+
+    .summary-card {
+      background: var(--input-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      position: relative;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    .summary-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--primary-accent);
+      box-shadow: 0 10px 24px var(--primary-glow);
+    }
+
+    .summary-badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 900;
+      color: #ffffff;
+      display: inline-block;
+      margin-bottom: 12px;
+    }
+
+    .bg-red { background-color: #e11d48; }
+    .bg-orange { background-color: #f97316; }
+    .bg-yellow { background-color: #eab308; color: #1f1116; }
+    .bg-emerald { background-color: #10b981; }
+
+    .summary-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-heading);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+
+    .summary-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* =====================================================================
+       TOAST & CUSTOM MODAL
+       ===================================================================== */
+    .toast-container {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 10000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: var(--bg-card);
+      color: var(--text-light);
+      border: 1px solid var(--border-color);
+      padding: 14px 18px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      border-left: 5px solid var(--primary-accent);
+      animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 260px;
+      max-width: 380px;
+    }
+
+    @keyframes slideIn {
+      from { transform: translateX(120%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(18, 11, 14, 0.84);
+      backdrop-filter: blur(6px);
+      z-index: 100000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 26px;
+      max-width: 420px;
+      width: 92%;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
+      text-align: center;
+      transform: translateY(20px);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      color: var(--text-light);
+    }
+
+    .modal-overlay.active .modal-box {
+      transform: translateY(0);
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+      color: var(--primary-accent);
+    }
+
+    .modal-title.confirm {
+      color: var(--text-gold);
+    }
+
+    .modal-text {
+      font-size: 13px;
+      color: var(--text-light);
+      margin-bottom: 24px;
+      line-height: 1.6;
+    }
+
+    .modal-btns {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .modal-btn {
+      padding: 10px 22px;
+      border-radius: var(--radius);
+      border: none;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .modal-btn-confirm { background: var(--primary-accent); color: #ffffff; }
+    .modal-btn-confirm:hover { filter: brightness(1.1); transform: translateY(-2px); }
+    .modal-btn-cancel { background: #3f2f36; color: #ffffff; }
+    .modal-btn-cancel:hover { background: #523d46; transform: translateY(-2px); }
+    .modal-btn-danger { background: var(--danger-color); color: #ffffff; }
+    .modal-btn-danger:hover { filter: brightness(1.1); transform: translateY(-2px); }
+
+    /* =====================================================================
+       RESPONSIF MOBILE & TABLET
+       ===================================================================== */
+    @media (max-width: 768px) {
+      body { padding: 10px; }
+      .container { padding: 16px; border-radius: 14px; }
+      .header-title { font-size: 19px; }
+      .header-sub-row { flex-direction: column; align-items: stretch; text-align: center; }
+      .header-sub-row > div { justify-content: center; width: 100%; }
+      .grid-4, .grid-3-project, .grid-2 { grid-template-columns: 1fr; gap: 12px; }
+      .admin-matrix-row { grid-template-columns: 1fr 1fr; }
+      .nav-tabs { flex-direction: column; }
+      .tab-link { width: 100%; padding: 14px; }
+      input, textarea, select { font-size: 16px; padding: 13px; }
+      .button-group { flex-direction: column; }
+      .toast-container { left: 12px; right: 12px; top: 12px; }
+      .toast { min-width: auto; max-width: 100%; }
+    }
+  </style>
+
 <script>
-setInterval(function(){var d=new Date();var el=document.getElementById('clock');if(el)el.textContent=d.toLocaleTimeString('id-ID')+' WIB';},1000);
-function showTab(t){['input','dash','admin'].forEach(function(x){var b=document.getElementById('tab-'+x);if(b)b.className='tabbtn'+(x===t?'':' secondary');});
- var dash=document.getElementById('dashCard'),adm=document.getElementById('adminCard'),inp=document.getElementById('inputCard');
- if(inp)inp.style.display=t==='input'?'':'none';if(dash)dash.style.display=t==='dash'?'':'none';var de=document.getElementById('dashExtra');if(de)de.style.display=t==='dash'?'':'none';if(adm)adm.style.display=t==='admin'?'':'none';}
+/* Shim: template GAS persis, backend diganti API MPS FSS-TIS (database nyambung) */
+window.google={script:{run:null}};
+function _api(action,data){return fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action},data||{}))}).then(function(r){return r.json();});}
+function _runner(){var ok=null,fail=null;var o={withSuccessHandler:function(f){ok=f;return o;},withFailureHandler:function(f){fail=f;return o;}};
+function done(p){p.then(function(r){if(ok)ok(r);}).catch(function(e){if(fail)fail(e);else if(ok)ok({success:false,error:e.message});});}
+o.loginSistem=function(u,pin){done(_api('login',{username:u,password:pin}).then(function(r){return r.user?{success:true,user:r.user.username,role:r.user.role==='Admin'?'Super Admin':r.user.role,lokasiAkses:'ALL'}:{success:false,error:r.error||'Login gagal'};}));};
+o.getInitialAppData=function(){done(Promise.all([_api('sites'),_api('dailyReports')]).then(function(r){var master={};(r[0].sites||[]).forEach(function(s){master[s.name]={po:s.po_name||'PO-FSS-TIS 2026',sow:s.sow||'Instalasi Fire Suppression System (FSS) TIS',telegramChatId:s.telegram_chat_id||'',targetKurvaS:[],devices:[]};});
+var hist=(r[1].reports||[]).map(function(d){return{rowIdx:d.id,tanggal:String(d.report_date).slice(0,10),mingguKe:d.week_no||1,hariKe:d.day_no||1,lokasiProject:d.site_name,picIncharge:d.pic_name,jumlahTim:d.manpower,progress:(d.progress_total||0)+'%',aktivitas:d.activity,rencanaBesok:d.tomorrow_plan,kendala:d.obstacle,solusi:d.solution,stagesDataJson:d.matrix||{}};});
+return{success:true,masterData:master,history:hist,usersList:[]};}));};
+o.submitDailyReport=function(pl){done(_api('sites').then(function(r){var site=(r.sites||[]).filter(function(x){return x.name===pl.lokasiProject;})[0];if(!site)throw new Error('Site tidak ditemukan');
+return _api('dailyReportCreate',{site_id:site.id,report_date:pl.tanggal,week_no:pl.mingguKe,day_no:pl.hariKe,pic_name:pl.picIncharge,manpower:pl.jumlahTim,activity:pl.aktivitas,tomorrow_plan:pl.rencanaBesok,obstacle:pl.kendala,solution:pl.solusi,progress_total:parseFloat(pl.progress)||0,matrix:pl.stagesDataJson});}).then(function(r){return{success:!!r.ok,history:[],reportText:''};}));};
+o.sendToTelegramBackend=function(){done(Promise.resolve({success:true}));};
+['simpanProyekBaru','hapusProyekSite','simpanAkunUser','hapusAkunUser','hapusLaporanHarianBaris','saveBaselineCurveData','saveAdminDeviceConfig'].forEach(function(fn){o[fn]=function(){done(Promise.resolve({success:false,error:'Dikelola administrator di MPS FSS-TIS.'}));};});
+return o;}
+Object.defineProperty(window.google.script,'run',{get:function(){return _runner();}});
+</script>
+</head>
+<body>
 
-function toggleTheme(){var l=document.body.classList.toggle('light');localStorage.setItem('picTheme',l?'light':'dark');document.getElementById('themeBtn').textContent=l?'🌙 Gelap':'☀️ Terang';}
-if(localStorage.getItem('picTheme')==='light'){document.body.classList.add('light');setTimeout(function(){document.getElementById('themeBtn').textContent='🌙 Gelap';},0);}
+<!-- Container Toast Notifikasi -->
+<div id="toastContainer" class="toast-container"></div>
 
-var root=document.getElementById('root'),user=null,sites=[];
-function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function api(action,data){return fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action},data||{}))}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Gagal');return j;});});}
-function login(msg){root.innerHTML='<div class="card"><h2>Masuk PIC Lapangan</h2><p class="muted">Satu akun PIC, data laporan langsung masuk MPS FSS-TIS.</p>'+(msg?'<p style="color:#b91c1c">'+esc(msg)+'</p>':'')+'<form id="f"><label>Username</label><input name="username" required autocomplete="username"><label>Password</label><input name="password" type="password" required autocomplete="current-password"><button>Masuk</button></form></div>';
-document.getElementById('f').onsubmit=function(e){e.preventDefault();var f=new FormData(e.target);api('login',{username:f.get('username'),password:f.get('password')}).then(function(r){user=r.user;load();}).catch(function(x){login(x.message);});};}
-function load(){Promise.all([api('sites'),api('dailyReports')]).then(function(r){sites=r[0].sites;render(r[1].reports);}).catch(function(e){login(e.message);});}
-function render(reports){var today=new Date().toISOString().slice(0,10);
-var h='<div class="card"><b>'+esc(user?user.name:'PIC')+'</b> <span class="badge">'+esc(user?user.role:'')+'</span><button class="secondary" onclick="logout()">Keluar</button></div>';
-h+='<div class="card" id="inputCard"><h2>Input laporan harian</h2><form id="rf"><label>Site</label><select name="site_id" required>'+sites.map(function(s){return '<option value="'+s.id+'">'+esc(s.sort+'. '+s.name+' ('+s.region+')')+'</option>';}).join('')+'</select>';
-h+='<label>Minggu ke</label><input name="week_no" type="number" min="1" value="1"><label>Hari ke</label><input name="day_no" type="number" min="1" value="1"><label>Tanggal</label><input name="report_date" type="date" value="'+today+'" required><label>Nama PIC</label><input name="pic_name" value="'+esc(user?user.name:'')+'" required>';
-h+='<label>No. HP / WhatsApp</label><input name="pic_phone"><label>Cuaca</label><select name="weather"><option>Cerah</option><option>Berawan</option><option>Mendung</option><option>Hujan Ringan</option><option>Hujan Deras</option></select>';
-h+='<label>Jumlah manpower</label><input name="manpower" type="number" min="0" value="0"><label>Status</label><select name="status"><option>On Track</option><option>Ahead</option><option>Delay</option><option>Hold</option></select>';
-h+='<div id="boq"><p class="muted">Memuat BoQ site…</p></div><label>Aktivitas harian</label><textarea name="activity" rows="3" required></textarea><label>Kendala</label><textarea name="obstacle" rows="2"></textarea><label>Solusi</label><textarea name="solution" rows="2"></textarea><label>Rencana besok</label><textarea name="tomorrow_plan" rows="2"></textarea><label>Keterangan</label><textarea name="notes" rows="2"></textarea>';
-h+='<button>Simpan & Kirim Laporan</button></form></div>';
-h+='<div class="card" id="dashCard" style="display:none"><h2>Dashboard & Kurva</h2><p class="muted">Ringkasan site dari laporan PIC yang masuk ke MPS FSS-TIS.</p><div class="grid">'+sites.map(function(s){var last=reports.filter(function(r){return r.site_name===s.name;})[0];return '<div class="card" style="margin:0"><span class="badge">'+(last?Number(last.progress_total||0).toFixed(2):'0.00')+'%</span><h3>'+esc(s.name)+'</h3><p class="muted">PIC: '+(last?esc(last.pic_name):'-')+'</p></div>';}).join('')+'</div></div>';
-h+='<div class="card" id="dashExtra" style="display:none"><h2>📈 Tracker Kurva-S (Target, Aktual & Deviasi)</h2><p class="muted">Pilih salah satu site pada kartu Summary di atas untuk menampilkan grafik Kurva-S & kontribusi kategori.</p><h2 style="margin-top:22px">📊 Kontribusi Progres per Kategori</h2><p class="muted">Kontribusi kategori pekerjaan tampil setelah BoQ site dikonfigurasi administrator.</p></div>';
-h+='<div class="card" id="adminCard" style="display:none"><h2>Admin & Logistik</h2><p class="muted">Registrasi site, PO, SOW, Telegram Chat ID, user PIC, dan BoQ diatur administrator di MPS FSS-TIS agar data satu pintu.</p></div>';
-h+='<div class="card"><h2>📋 Riwayat Laporan Harian Terfilter</h2>'+(reports.length?reports.map(function(r){return '<div class="row"><b>'+esc(r.site_name)+'</b> · '+esc(String(r.report_date).slice(0,10))+'<br>'+esc(r.activity)+'<br><span class="muted">'+esc(r.pic_name)+' · '+esc(r.status)+' · Telegram '+(r.telegram_sent?'terkirim':'belum')+'</span></div>';}).join(''):'<p class="muted">Belum ada laporan.</p>')+'</div>';
-root.innerHTML=h;var pa=document.getElementById('picAktif');if(pa&&user)pa.textContent='PIC Aktif: '+user.name+' ('+user.role+')';
-loadBoq();
-document.querySelector('select[name=site_id]').onchange=loadBoq;
-document.getElementById('rf').onsubmit=function(e){e.preventDefault();var o={};new FormData(e.target).forEach(function(v,k){o[k]=v;});
-o.matrix={};var tot=0,wsum=0;document.querySelectorAll('.boq-in').forEach(function(inp){var v=parseFloat(inp.value)||0,w=parseFloat(inp.dataset.weight)||0;o.matrix[inp.dataset.id]=v;tot+=v*w/100;wsum+=w;});o.progress_total=wsum?Math.round(tot*100)/100:0;api('dailyReportCreate',o).then(function(r){alert(r.telegram_sent?'Laporan tersimpan & Telegram terkirim.':'Laporan tersimpan ke MPS FSS-TIS.');load();}).catch(function(x){alert(x.message);});};}
-function loadBoq(){var sel=document.querySelector('select[name=site_id]');if(!sel)return;api('boqItems',{site_id:sel.value}).then(function(r){var box=document.getElementById('boq');if(!r.items.length){box.innerHTML='<p class="muted">BoQ site ini belum dikonfigurasi administrator.</p>';return;}
-box.innerHTML='<h3>Progres per item BoQ (%)</h3>'+r.items.map(function(d){return d.is_header?'<p><b>'+esc(d.number+' '+d.name)+'</b></p>':'<label>'+esc(d.number+' '+d.name)+' · bobot '+esc(d.weight)+'%</label><input class="boq-in" data-id="'+d.id+'" data-weight="'+d.weight+'" type="number" min="0" max="100" value="0">';}).join('');}).catch(function(){document.getElementById('boq').innerHTML='<p class="muted">BoQ belum bisa dimuat.</p>';});}
-function logout(){api('logout').catch(function(){}).then(function(){user=null;login();});}
-api('bootstrap').then(function(b){if(b.user){user=b.user;load();}else login();}).catch(function(){login();});
-</script></body></html>
+<!-- Modal Konfirmasi & Alert Kustom -->
+<div id="customModalOverlay" class="modal-overlay">
+  <div class="modal-box">
+    <div id="modalTitle" class="modal-title">NOTIFIKASI</div>
+    <div id="modalText" class="modal-text">-</div>
+    <div id="modalButtons" class="modal-btns"></div>
+  </div>
+</div>
+
+<!-- =======================================================================
+     MOCK SERVER OTOMATIS UNTUK PREVIEW (TIDAK AKTIF SAAT DI GOOGLE APPS SCRIPT)
+     ======================================================================= -->
+<script>
+  if (typeof google === 'undefined' || !google.script) {
+    console.warn("⚠️ Menjalankan Project FSS TIS dalam Mode Preview (Mock Server).");
+    const mockData = {
+      master: {
+        "TTC TB. SIMATUPANG": {
+          po: "PO-FSS-TIF-2026-001",
+          sow: "Instalasi Fire Suppression System (FSS) IG-541 & Integrasi TIF",
+          telegramChatId: "-1003974263864",
+          targetKurvaS: [1.5, 4.2, 8.8, 15.4, 24.0, 35.5, 48.0, 61.5, 74.0, 86.5, 95.0, 100],
+          devices: [
+            { no: "A", name: "FIRE SUPPRESSION SYSTEM (FSS TIS)", target: 0, category: "FSS", bobot: 0, isHeader: true },
+            { no: "1", name: "Mechanical Equipment & Silinder IG-541", target: 19, category: "FSS", bobot: 42.50, isHeader: false },
+            { no: "2", name: "Instalasi Pipa Seamless Schedule 40 & Nozzle", target: 24, category: "FSS", bobot: 24.50, isHeader: false },
+            { no: "B", name: "DETECTION & CONTROL PANEL (EWS)", target: 0, category: "EWS", bobot: 0, isHeader: true },
+            { no: "3", name: "Master Control Fire Alarm (MCFA) & Smoke Detector", target: 16, category: "EWS", bobot: 25.00, isHeader: false },
+            { no: "C", name: "PERLENGKAPAN KESELAMATAN (APD)", target: 0, category: "APD", bobot: 0, isHeader: true },
+            { no: "4", name: "Baju Tahan Api & Breathing Apparatus (SCBA)", target: 5, category: "APD", bobot: 8.00, isHeader: false }
+          ]
+        },
+        "TTC SOLO BARU": {
+          po: "PO-FSS-TIF-2026-002",
+          sow: "Pengadaan & Instalasi Fire Suppression System Ruang Server TIF",
+          telegramChatId: "-1003974263864",
+          targetKurvaS: [2.0, 6.0, 14.0, 25.0, 40.0, 56.0, 72.0, 88.0, 100],
+          devices: [
+            { no: "A", name: "FIRE SUPPRESSION SYSTEM (FSS)", target: 0, category: "FSS", bobot: 0, isHeader: true },
+            { no: "1", name: "Tabung Clean Agent & Manifold", target: 10, category: "FSS", bobot: 60.00, isHeader: false },
+            { no: "2", name: "Panel Control & Sensor Asap", target: 12, category: "EWS", bobot: 30.00, isHeader: false },
+            { no: "3", name: "Safety Kit & APD Standar TIF", target: 4, category: "APD", bobot: 10.00, isHeader: false }
+          ]
+        }
+      },
+      history: [
+        {
+          rowIdx: 4, tanggal: "2026-12-08", mingguKe: 4, hariKe: 2,
+          lokasiProject: "TTC TB. SIMATUPANG", progress: "22.15%",
+          aktivitas: "1. Instalasi pipa utama Schedule 40 area ruang baterai\n2. Pemasangan bracket manifold silinder IG-541",
+          rencanaBesok: "1. Hydrotest jalur pipa\n2. Penarikan kabel sensor ke panel MCFA",
+          kendala: "Akses ruang server terbatas pada jam operasional",
+          solusi: "Koordinasi izin kerja malam bersama PIC TIF Site",
+          picIncharge: "admin", jumlahTim: 4,
+          stagesDataJson: {
+            "Mechanical Equipment & Silinder IG-541": 5,
+            "Instalasi Pipa Seamless Schedule 40 & Nozzle": 6,
+            "Master Control Fire Alarm (MCFA) & Smoke Detector": 3,
+            "Baju Tahan Api & Breathing Apparatus (SCBA)": 0
+          }
+        },
+        {
+          rowIdx: 3, tanggal: "2026-12-01", mingguKe: 3, hariKe: 2,
+          lokasiProject: "TTC TB. SIMATUPANG", progress: "12.80%",
+          aktivitas: "1. Mobilisasi material silinder & pipa FSS\n2. Marking titik nozzle dan detector",
+          rencanaBesok: "Mulai instalasi bracket utama",
+          kendala: "-", solusi: "-",
+          picIncharge: "admin", jumlahTim: 3,
+          stagesDataJson: {
+            "Mechanical Equipment & Silinder IG-541": 3,
+            "Instalasi Pipa Seamless Schedule 40 & Nozzle": 3,
+            "Master Control Fire Alarm (MCFA) & Smoke Detector": 2,
+            "Baju Tahan Api & Breathing Apparatus (SCBA)": 0
+          }
+        },
+        {
+          rowIdx: 2, tanggal: "2026-11-24", mingguKe: 2, hariKe: 1,
+          lokasiProject: "TTC TB. SIMATUPANG", progress: "5.20%",
+          aktivitas: "1. Kick-off lapangan & safety induction TIF\n2. Survei jalur pemipaan FSS",
+          rencanaBesok: "Delivery material tahap 1",
+          kendala: "-", solusi: "-",
+          picIncharge: "admin", jumlahTim: 3,
+          stagesDataJson: {
+            "Mechanical Equipment & Silinder IG-541": 1,
+            "Instalasi Pipa Seamless Schedule 40 & Nozzle": 1,
+            "Master Control Fire Alarm (MCFA) & Smoke Detector": 1,
+            "Baju Tahan Api & Breathing Apparatus (SCBA)": 0
+          }
+        }
+      ],
+      users: [
+        { username: "admin", pin: "1234", role: "Super Admin", lokasiAkses: "ALL" },
+        { username: "pic_tif", pin: "2026", role: "PIC Lapangan", lokasiAkses: "TTC TB. SIMATUPANG" }
+      ]
+    };
+
+    const createRunner = (successCb, failureCb) => new Proxy({}, {
+      get(t, prop) {
+        if (prop === 'withSuccessHandler') return (cb) => createRunner(cb, failureCb);
+        if (prop === 'withFailureHandler') return (cb) => createRunner(successCb, cb);
+        return function(...args) {
+          setTimeout(() => {
+            try {
+              let res = { success: true };
+              if (prop === 'loginSistem') {
+                const u = mockData.users.find(x => x.username.toLowerCase() === String(args[0]).toLowerCase() && x.pin === String(args[1]));
+                if (u) res = { success: true, user: u.username, role: u.role, lokasiAkses: u.lokasiAkses };
+                else if (String(args[0]).toLowerCase() === 'superuser' && String(args[1]) === 'super99') {
+                  res = { success: true, user: 'Superuser Master', role: 'Super Admin', lokasiAkses: 'ALL' };
+                } else {
+                  res = { success: false, error: 'Username atau PIN salah! (Demo Preview: admin / 1234)' };
+                }
+              } else if (prop === 'getInitialAppData') {
+                res = { success: true, masterData: mockData.master, history: mockData.history, usersList: mockData.users };
+              } else if (prop === 'submitDailyReport') {
+                const p = args[0];
+                if (p.rowIdx) {
+                  const idx = mockData.history.findIndex(h => h.rowIdx === p.rowIdx);
+                  if (idx !== -1) mockData.history[idx] = { ...p };
+                } else {
+                  p.rowIdx = mockData.history.length + 2;
+                  mockData.history.unshift({ ...p });
+                }
+                const reportText =
+                  `*DAILY REPORT WORK PROGRESS — PROJECT FSS TIS*\n` +
+                  `📁 *Nama Project:* ${p.namaPo}\n` +
+                  `📍 *Lokasi/Site:* ${p.lokasiProject}\n` +
+                  `📄 *Scope Of Work:* ${p.sowMeta}\n` +
+                  `📅 *Waktu:* Tanggal ${p.tanggal} (Minggu Ke-${p.mingguKe}, Hari Ke-${p.hariKe})\n` +
+                  `👷‍♂️ *Tim Onsite:* ${p.jumlahTim} Org (PIC: ${p.picIncharge})\n` +
+                  `📊 *Progres Aktual Terkini:* ${p.progress}\n\n` +
+                  `*Aktivitas Hari Ini:*\n${p.aktivitas}\n\n` +
+                  `*Rencana Besok:*\n${p.rencanaBesok}\n\n` +
+                  `⚠️ *Kendala Lapangan:*\n${p.kendala}\n\n` +
+                  `💡 *Solusi / Tindak Lanjut:*\n${p.solusi}\n\nTerima Kasih.`;
+                res = { success: true, history: mockData.history, reportText };
+              } else if (prop === 'hapusLaporanHarianBaris') {
+                mockData.history = mockData.history.filter(h => h.rowIdx !== args[0]);
+                res = { success: true, history: mockData.history };
+              } else if (prop === 'hapusAkunUser') {
+                mockData.users = mockData.users.filter(x => x.username !== args[0]);
+                res = { success: true, usersList: mockData.users };
+              } else if (prop === 'simpanAkunUser') {
+                const u = args[0];
+                const existing = mockData.users.find(x => x.username.toLowerCase() === u.username.toLowerCase());
+                if (existing) {
+                  existing.pin = u.pin; existing.role = u.role; existing.lokasiAkses = u.lokasiAkses;
+                } else {
+                  mockData.users.push({ username: u.username, pin: u.pin, role: u.role, lokasiAkses: u.lokasiAkses });
+                }
+                res = { success: true, usersList: mockData.users };
+              } else if (prop === 'simpanProyekBaru') {
+                const p = args[0];
+                if (p.isEditMode) {
+                  if (p.lokasi !== p.oldLokasiKey) {
+                    mockData.master[p.lokasi] = mockData.master[p.oldLokasiKey];
+                    delete mockData.master[p.oldLokasiKey];
+                  }
+                  mockData.master[p.lokasi].po = p.po;
+                  mockData.master[p.lokasi].sow = p.sow;
+                  mockData.master[p.lokasi].telegramChatId = p.chatId;
+                } else {
+                  mockData.master[p.lokasi] = {
+                    po: p.po, sow: p.sow, telegramChatId: p.chatId,
+                    targetKurvaS: new Array(24).fill(0), devices: []
+                  };
+                }
+                res = { success: true, masterData: mockData.master };
+              } else if (prop === 'hapusProyekSite') {
+                delete mockData.master[args[0]];
+                res = { success: true, masterData: mockData.master };
+              } else if (prop === 'saveBaselineCurveData') {
+                if (mockData.master[args[0].lokasi]) {
+                  mockData.master[args[0].lokasi].targetKurvaS = args[0].baseline;
+                }
+                res = { success: true, masterData: mockData.master };
+              } else if (prop === 'saveAdminDeviceConfig') {
+                if (mockData.master[args[0].lokasi]) {
+                  mockData.master[args[0].lokasi].devices = args[0].devices;
+                }
+                res = { success: true, masterData: mockData.master };
+              } else if (prop === 'sendToTelegramBackend') {
+                res = { success: true };
+              }
+              if (successCb) successCb(res);
+            } catch (err) {
+              if (failureCb) failureCb(err);
+            }
+          }, 450);
+        };
+      }
+    });
+    window.google = { script: { run: createRunner(null, null) } };
+  }
+</script>
+
+<!-- =======================================================================
+     HALAMAN LOGIN PORTAL PROJECT FSS TIS
+     ======================================================================= -->
+<div id="loginView" class="container" style="max-width: 420px; margin-top: 7vh; text-align: center;">
+  <div style="display:inline-flex; align-items:center; justify-content:center; width:72px; height:72px; border-radius:20px; background:rgba(225,29,72,0.14); border:1px solid rgba(225,29,72,0.35); margin-bottom:16px;">
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+      <path d="M12 8c1.5 2 3 3.5 3 5.5a3 3 0 1 1-6 0c0-1.1.5-2.1 1.2-3 .2.9.8 1.5 1.3 1.5.5 0 .9-.4.9-1 0-.9-.2-2-.4-3z" fill="#f97316" stroke="#f97316"></path>
+    </svg>
+  </div>
+  <div class="brand-pill">TIF • FIRE SUPPRESSION SYSTEM</div>
+  <h1 style="color: var(--text-heading); margin: 4px 0 8px 0; font-size: 24px; font-weight: 900; letter-spacing: 0.4px;">PROJECT FSS TIS</h1>
+  <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 28px; font-weight: 700; letter-spacing: 0.8px;">DAILY PROGRESS &amp; BoQ MONITORING PORTAL</p>
+
+  <div style="text-align: left; margin-bottom: 16px;">
+    <label for="loginUser">USERNAME / PIC LAPANGAN:</label>
+    <input type="text" id="loginUser" placeholder="Masukkan username..." onkeypress="if(event.key === 'Enter') prosesLogin()">
+  </div>
+  <div style="text-align: left; margin-bottom: 24px;">
+    <label for="loginPin">PIN KUNCI AKSES:</label>
+    <input type="password" id="loginPin" placeholder="••••" onkeypress="if(event.key === 'Enter') prosesLogin()">
+  </div>
+  <button class="btn-submit" id="btnLogin" onclick="prosesLogin()">LOGIN</button>
+</div>
+
+<!-- =======================================================================
+     HALAMAN UTAMA APLIKASI PROJECT FSS TIS
+     ======================================================================= -->
+<div class="container" id="mainAppView" style="display: none;">
+  <div class="header-zone">
+    <div class="brand-pill">🔥 PROJECT FSS TIS • MONITORING SYSTEM</div>
+    <h2 class="header-title">PROJECT FSS TIS (FIRE SUPPRESSION SYSTEM)</h2>
+    <div class="header-subtitle">LAPORAN PROGRES HARIAN, KURVA-S &amp; BoQ TRACKER</div>
+    <div class="header-sub-row">
+      <div class="live-clock-badge">
+        ⏰ <span id="txtLiveClock">00:00:00 WIB</span>
+      </div>
+      <div style="font-size: 12px; font-weight: 600; color: var(--text-muted);">
+        👤 PIC Aktif: <span id="lblSession" style="color:var(--text-heading); font-weight:800;"></span>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn-global" onclick="toggleTheme()">🌓 Mode Tema</button>
+        <button type="button" class="btn-global" style="background:var(--danger-color); color:#fff; border-color:var(--danger-color);" onclick="logout()">🚪 Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navigasi Tab -->
+  <div class="nav-tabs">
+    <button type="button" class="tab-link active" data-tab="form" onclick="switchTab('form')">📝 INPUT LAPORAN</button>
+    <button type="button" class="tab-link" data-tab="dashboard" onclick="switchTab('dashboard')">📊 DASHBOARD &amp; KURVA</button>
+    <button type="button" class="tab-link" data-tab="admin" id="btnTabAdmin" style="display:none;" onclick="switchTab('admin')">⚙️ ADMIN &amp; LOGISTIK</button>
+  </div>
+
+  <!-- =======================================================================
+       TAB 1: FORM INPUT LAPORAN HARIAN
+       ======================================================================= -->
+  <div id="formView">
+    <div id="badgeEditIndicator" style="display:none; background:rgba(251, 191, 36, 0.15); padding:14px; border-radius:var(--radius); border:1px solid var(--text-gold); margin-bottom:20px; color:var(--text-gold); font-size:12px; font-weight:700;">
+      ⚠️ MODE EDITING AKTIF: Anda sedang mengubah laporan tanggal <span id="txtEditDate" style="color:var(--text-heading);"></span>.
+      <button type="button" class="btn-action-sm" onclick="cancelModeEdit()" style="background:var(--danger-color); color:#fff; margin-left:12px;">Batal Edit</button>
+    </div>
+
+    <form id="reportForm">
+      <div class="grid-4">
+        <div>
+          <label for="tanggal">TANGGAL PEKERJAAN:</label>
+          <input type="date" id="tanggal" required onchange="hitungHariDanMingguOtomatis()">
+        </div>
+        <div>
+          <label for="mingguKe">MINGGU KE (BISA DIEDIT):</label>
+          <input type="number" id="mingguKe" value="1" min="1" required class="input-highlight">
+        </div>
+        <div>
+          <label for="hariKe">HARI KE (BISA DIEDIT):</label>
+          <input type="number" id="hariKe" value="1" min="1" max="7" required class="input-highlight">
+        </div>
+        <div>
+          <label for="jumlahTim">TIM ONSITE (ORG):</label>
+          <input type="number" id="jumlahTim" value="3" min="1" required>
+        </div>
+      </div>
+
+      <div class="grid-3-project">
+        <div>
+          <label for="lokasiProject">LOKASI SITE PROYEK:</label>
+          <select id="lokasiProject" onchange="renderDynamicFormStages()" required></select>
+        </div>
+        <div>
+          <label for="namaPo">NAMA PROJECT SESUAI PO:</label>
+          <input type="text" id="namaPo" class="input-readonly" readonly>
+        </div>
+        <div>
+          <label for="picIncharge">PIC:</label>
+          <input type="text" id="picIncharge" class="input-readonly" readonly>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 24px;">
+        <label for="sowMeta">SCOPE OF WORK (SOW) KONTRAK:</label>
+        <input type="text" id="sowMeta" class="input-readonly" readonly>
+      </div>
+
+      <!-- Matriks BoQ Dinamis -->
+      <div id="dynamicStagesContainer">
+        <div style="text-align: center; padding: 38px; color: var(--text-muted); border: 1px dashed var(--border-color); border-radius: 10px;">
+          Pilih Lokasi Site Proyek di atas untuk memuat matriks BQ Project FSS TIS (FSS, EWS &amp; APD).
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top: 24px;">
+        <div>
+          <label for="detailKerja">AKTIVITAS HARI INI:</label>
+          <textarea id="detailKerja" rows="4" required placeholder="Contoh: Instalasi pipa IG-541 & terminasi panel FSS..."></textarea>
+        </div>
+        <div>
+          <label for="rencanaBesok">RENCANA BESOK:</label>
+          <textarea id="rencanaBesok" rows="4" required placeholder="Contoh: Melanjutkan instalasi bracket & hydrotest jalur pipa..."></textarea>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="kendala">⚠️ KENDALA LAPANGAN (JIKA ADA):</label>
+          <textarea id="kendala" rows="3" placeholder="Tuliskan kendala di lapangan..."></textarea>
+        </div>
+        <div>
+          <label for="solusi">💡 SOLUSI / TINDAK LANJUT:</label>
+          <textarea id="solusi" rows="3" placeholder="Tuliskan solusi atau tindak lanjut..."></textarea>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-submit" id="btnSubmitForm" style="margin-top:20px;">💾 SIMPAN &amp; KALKULASI PROGRES</button>
+    </form>
+
+    <!-- Kotak Hasil Simpan & Share -->
+    <div id="resultBox" style="display:none; margin-top:24px; padding:20px; background:rgba(16,185,129,0.07); border:1px solid var(--success-color); border-radius:var(--radius);">
+      <h3 style="color:var(--success-color); margin:0 0 8px 0; font-size:15px;">✔ Laporan Project FSS TIS Sukses Tersimpan!</h3>
+      <p style="font-size:12px; color:var(--text-muted); margin-bottom:16px;">Teruskan laporan ini ke Grup Proyek TIF melalui WhatsApp, Bot Telegram, atau salin teks langsung.</p>
+      <div class="button-group" style="display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
+        <button type="button" class="btn-global" onclick="shareWa()" style="flex:1; background:#25D366; color:#fff; border:none; padding:12px;">🟢 Kirim WhatsApp</button>
+        <button type="button" class="btn-global" id="btnTg" onclick="kirimTelegram()" style="flex:1; background:#0088cc; color:#fff; border:none; padding:12px;">🔵 Kirim Bot Telegram</button>
+        <button type="button" class="btn-global" onclick="salinTeksLaporan()" style="flex:1; background:var(--primary-accent); color:#fff; border:none; padding:12px;">📋 Salin Teks</button>
+      </div>
+      <textarea id="resText" rows="14" style="font-family:monospace; font-size:12px; background:rgba(0,0,0,0.32); color:var(--success-color); border:1px solid var(--border-color);" readonly></textarea>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       TAB 2: DASHBOARD & KURVA-S
+       ======================================================================= -->
+  <div id="dashboardView" style="display: none;">
+    <div style="background: rgba(251, 191, 36, 0.06); padding: 16px; border-radius: var(--radius); border: 1px dashed var(--text-gold); margin-bottom: 20px;">
+      <label for="dbSiteFilter" style="color: var(--text-gold);">🔍 FILTER MONITORING LOKASI PROJECT FSS TIS:</label>
+      <select id="dbSiteFilter" onchange="eksekusiFilterLokal()" style="border-color: var(--text-gold); font-weight: bold;"></select>
+    </div>
+
+    <div class="card" style="border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.03);">
+      <div class="card-title" style="color: var(--text-gold); border-color: var(--text-gold);">📌 SUMMARY PROJECT FSS TIS (OVERVIEW)</div>
+      <div class="summary-grid" id="summaryProjectGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <span>📈 TRACKER KURVA-S (TARGET, AKTUAL &amp; DEVIASI)</span>
+        <button type="button" class="btn-action-sm" style="background:var(--success-color); color:#fff; padding:9px 16px;" onclick="exportSCurveToExcel()">📥 Download Data Kurva (Excel)</button>
+      </div>
+      <div style="height: 380px; position: relative; width: 100%;"><canvas id="sCurveChart"></canvas></div>
+    </div>
+
+    <div class="card" id="dashboardBarsCard">
+      <div class="card-title">📊 KONTRIBUSI PROGRES PER KATEGORI</div>
+      <div id="dashboardBarsContainer"></div>
+    </div>
+
+    <div>
+      <h3 style="color: var(--primary-accent); font-size: 14px; font-weight: 900; margin-bottom: 12px; text-transform: uppercase;">📋 Riwayat Laporan Harian Terfilter</h3>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 110px;">Tanggal / Hari</th>
+              <th style="width: 145px;">Site &amp; PIC</th>
+              <th style="width: 85px; text-align:center;">Progres</th>
+              <th>Aktivitas Hari Ini</th>
+              <th>Rencana Besok</th>
+              <th>Kendala &amp; Solusi</th>
+              <th style="width: 90px; text-align:center;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       TAB 3: ADMIN & LOGISTIK
+       ======================================================================= -->
+  <div id="adminView" style="display: none;">
+    <div id="badgeEditSiteIndicator" style="display:none; background:rgba(251, 191, 36, 0.15); padding:14px; border-radius:var(--radius); border:1px solid var(--text-gold); margin-bottom:20px; color:var(--text-gold); font-size:12px; font-weight:700;">
+      ⚠️ MODE REVISI SITE: Mengubah master data site <span id="txtEditSiteName" style="color:var(--text-heading);"></span>.
+      <button type="button" class="btn-action-sm" onclick="cancelModeEditSiteProyek()" style="background:var(--danger-color); color:#fff; margin-left:12px;">Batal Edit</button>
+    </div>
+
+    <!-- Form Registrasi Site Baru -->
+    <div class="card" style="border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.03);">
+      <div class="card-title" id="titleAdminForm" style="color: var(--success-color); border-color: var(--success-color);">🏢 FORM REGISTRASI SITE PROYEK FSS TIS BARU</div>
+      <form onsubmit="tambahProyekBaru(event)">
+        <div class="grid-2" style="margin-bottom: 12px;">
+          <div>
+            <label for="newProj_loc">Nama Lokasi Site Baru:</label>
+            <input type="text" id="newProj_loc" placeholder="Contoh: TTC TB. SIMATUPANG" required>
+          </div>
+          <div>
+            <label for="newProj_chat">Telegram Chat ID (Opsional):</label>
+            <input type="text" id="newProj_chat" placeholder="Contoh: -1003974263864">
+          </div>
+        </div>
+        <div style="margin-bottom: 12px;">
+          <label for="newProj_po">Nama PO Proyek:</label>
+          <input type="text" id="newProj_po" placeholder="Contoh: PO-FSS-TIF-2026" required>
+        </div>
+        <div style="margin-bottom: 16px;">
+          <label for="newProj_sow">Scope Of Work (SOW):</label>
+          <textarea id="newProj_sow" rows="2" placeholder="Contoh: Instalasi Fire Suppression System (FSS) - TIF..." required></textarea>
+        </div>
+        <button type="submit" class="btn-submit" id="btnSaveNewProj" style="background:var(--success-color); box-shadow: 0 8px 20px rgba(16,185,129,0.28);"><span>DAFTARKAN SITE BARU</span></button>
+      </form>
+    </div>
+
+    <!-- Daftar Site Terdaftar -->
+    <div class="card">
+      <div class="card-title">📋 DAFTAR SITE PROYEK FSS TIS TERDAFTAR</div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Lokasi Site</th>
+              <th>Nama PO</th>
+              <th>Scope Of Work</th>
+              <th>Telegram ID</th>
+              <th style="width:130px; text-align:center;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="adminProjectRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Manajemen User -->
+    <div class="card">
+      <div class="card-title">👥 MANAJEMEN USER (HAK AKSES)</div>
+      <div class="grid-4" style="margin-bottom: 16px;">
+        <div><label for="admUser_name">NAMA USER / PIC:</label><input type="text" id="admUser_name" placeholder="Contoh: Budi"></div>
+        <div><label for="admUser_pin">PIN AKSES:</label><input type="password" id="admUser_pin" placeholder="••••"></div>
+        <div>
+          <label for="admUser_role">ROLE AKSES:</label>
+          <select id="admUser_role">
+            <option value="Super Admin">Super Admin</option>
+            <option value="PIC Lapangan">PIC Lapangan</option>
+            <option value="Operator">Operator</option>
+          </select>
+        </div>
+        <div>
+          <label for="admUser_loc">LOKASI SITE (AKSES):</label>
+          <select id="admUser_loc">
+            <option value="ALL">ALL (Semua Site)</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-global" style="background:var(--primary-accent); color:#fff; border:none; width:100%; justify-content:center; margin-bottom: 24px; padding: 13px; font-size: 13px;" type="button" id="btnSaveUser" onclick="saveAdminUser()">💾 SIMPAN / PERBARUI DATA USER</button>
+
+      <label>DAFTAR PENGGUNA TERDAFTAR:</label>
+      <div class="table-responsive">
+        <table>
+          <thead><tr><th>Username</th><th>PIN Akses</th><th>Role</th><th>Akses Lokasi</th><th style="width:115px; text-align:center;">Aksi</th></tr></thead>
+          <tbody id="adminUserRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Master Data Produk & BoQ -->
+    <div class="card">
+      <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <span>🔧 MASTER DATA PRODUK (IMPORT/EXPORT BoQ)</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-action-sm" style="background:var(--success-color); color:#fff; padding:8px 13px;" onclick="exportBoqToExcel()">📤 Export BoQ ke Excel</button>
+          <input type="file" id="fileImportBoq" accept=".xlsx, .xls" style="display:none;" onchange="handleBoqUpload(event)">
+          <button type="button" class="btn-action-sm" style="background:var(--secondary-accent); color:#fff; padding:8px 13px;" onclick="document.getElementById('fileImportBoq').click()">📥 Import BoQ (Excel)</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 20px;">
+        <div>
+          <label for="adminSiteSelect">PILIH SITE UNTUK DIKONFIGURASI:</label>
+          <select id="adminSiteSelect" onchange="loadAdminData()"></select>
+        </div>
+        <div>
+          <label for="adm_week_count">DURASI KURVA (JUMLAH MINGGU):</label>
+          <input type="number" id="adm_week_count" value="24" min="1" max="104" onchange="ubahJumlahMinggu()" style="font-weight:bold; color:var(--text-gold);">
+        </div>
+      </div>
+
+      <div style="background: rgba(0,0,0,0.12); padding: 16px; border-radius: 10px; margin-bottom: 24px; border: 1px solid var(--border-color);">
+        <label style="margin-bottom:12px;">TARGET KURVA KUMULATIF MINGGUAN (%):</label>
+        <div style="display:flex; gap:8px; overflow-x:auto; padding-bottom:8px;" id="adminKurvaSInputs"></div>
+        <button class="btn-global" style="background:var(--primary-accent); color:#fff; border:none; margin-top:12px;" type="button" id="btnSaveTarget" onclick="saveAdminKurvaS()">💾 Simpan Target Kurva</button>
+      </div>
+
+      <label style="margin-bottom:12px;">DAFTAR BILL OF QUANTITY (Hierarki Domain &amp; Alat):</label>
+      <div id="adminDeviceRows"></div>
+
+      <button class="btn-global" style="margin-bottom: 16px; background:var(--bg-main);" type="button" onclick="addAdminDeviceRow()">➕ Tambah Baris BQ Manual</button>
+      <button class="btn-submit" id="btnSaveAdmin" onclick="saveAdminDevices()" style="background:var(--text-gold); color:#1f1116; box-shadow:none;">⚖️ SIMPAN &amp; KALIBRASI BOBOT BQ</button>
+    </div>
+  </div>
+</div>
+
+<!-- =======================================================================
+     LOGIKA FRONTEND PORTAL PROJECT FSS TIS
+     ======================================================================= -->
+<script>
+  // Kategori utama untuk Project FSS TIS
+  const CATEGORIES = [
+    { key: 'FSS', title: 'FIRE SUPPRESSION SYSTEM (FSS)', class: 'cat-fss', color: '#e11d48' },
+    { key: 'EWS', title: 'EARLY WARNING & DETECTION SYSTEM (EWS)', class: 'cat-ews', color: '#f97316' },
+    { key: 'APD', title: 'ALAT PELINDUNG DIRI & K3 (APD)', class: 'cat-apd', color: '#10b981' }
+  ];
+
+  let sessionData = { user: "", role: "", lokasiAkses: "" };
+  let dbCache_Master = {};
+  let dbCache_History = [];
+  let dbCache_Users = [];
+  let sCurveChartInstance = null;
+  let teksLaporanGlobal = "";
+  let lastSubmittedLokasi = "";
+  let activeEditRowIdx = null;
+  let activeEditSiteKey = null;
+
+  /**
+   * Escape karakter kutip agar aman saat digunakan pada atribut HTML
+   */
+  function escAttr(str) {
+    return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+  }
+
+  /**
+   * Modal Alert kustom (pengganti window.alert)
+   */
+  function customAlert(title, text, type = 'info') {
+    return new Promise((resolve) => {
+      const overlay = document.getElementById('customModalOverlay');
+      const mTitle = document.getElementById('modalTitle');
+      const mText = document.getElementById('modalText');
+      const btnContainer = document.getElementById('modalButtons');
+
+      mTitle.className = 'modal-title';
+      if (type === 'error') mTitle.style.color = 'var(--danger-color)';
+      else if (type === 'success') mTitle.style.color = 'var(--success-color)';
+      else mTitle.style.color = 'var(--primary-accent)';
+
+      mTitle.innerText = title;
+      mText.innerText = text;
+      btnContainer.innerHTML = `<button type="button" class="modal-btn modal-btn-confirm" id="modalOkBtn">OK MENGERTI</button>`;
+
+      overlay.classList.add('active');
+      document.getElementById('modalOkBtn').onclick = () => {
+        overlay.classList.remove('active');
+        resolve();
+      };
+    });
+  }
+
+  /**
+   * Modal Konfirmasi kustom (pengganti window.confirm)
+   */
+  function customConfirm(title, text) {
+    return new Promise((resolve) => {
+      const overlay = document.getElementById('customModalOverlay');
+      const mTitle = document.getElementById('modalTitle');
+      const mText = document.getElementById('modalText');
+      const btnContainer = document.getElementById('modalButtons');
+
+      mTitle.className = 'modal-title confirm';
+      mTitle.style.color = '';
+      mTitle.innerText = title;
+      mText.innerHTML = text;
+      btnContainer.innerHTML = `
+        <button type="button" class="modal-btn modal-btn-cancel" id="modalCancelBtn">BATAL</button>
+        <button type="button" class="modal-btn modal-btn-danger" id="modalConfirmBtn">YA, LANJUTKAN!</button>
+      `;
+
+      overlay.classList.add('active');
+      document.getElementById('modalCancelBtn').onclick = () => {
+        overlay.classList.remove('active');
+        resolve(false);
+      };
+      document.getElementById('modalConfirmBtn').onclick = () => {
+        overlay.classList.remove('active');
+        resolve(true);
+      };
+    });
+  }
+
+  /**
+   * Utilitas salin teks yang aman di dalam iFrame Google Apps Script
+   */
+  function salinTeksLaporan() {
+    if (!teksLaporanGlobal) return showToast("Belum ada teks laporan.", "error");
+    try {
+      const tmp = document.createElement('textarea');
+      tmp.value = teksLaporanGlobal;
+      tmp.style.position = 'fixed';
+      tmp.style.opacity = '0';
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand('copy');
+      document.body.removeChild(tmp);
+      showToast("Teks laporan berhasil disalin ke clipboard!", "success");
+    } catch (err) {
+      showToast("Gagal menyalin teks.", "error");
+    }
+  }
+
+  /* =====================================================================
+     INISIALISASI SAAT HALAMAN DIMUAT
+     ===================================================================== */
+  document.addEventListener("DOMContentLoaded", () => {
+    const tglInput = document.getElementById("tanggal");
+    if (tglInput) tglInput.valueAsDate = new Date();
+
+    const updateClock = () => {
+      const clockEl = document.getElementById("txtLiveClock");
+      if (clockEl) clockEl.innerText = new Date().toLocaleTimeString('id-ID') + " WIB";
+    };
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // Key penyimpanan khusus Project FSS TIS agar tidak bentrok dengan EWS & FSS
+    const savedTheme = localStorage.getItem('fss_tif_theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+
+    const savedSession = localStorage.getItem('fss_tif_session');
+    if (savedSession) {
+      try {
+        sessionData = JSON.parse(savedSession);
+        if (sessionData && sessionData.user) {
+          document.getElementById("loginView").style.display = "none";
+          document.getElementById("mainAppView").style.display = "block";
+          document.getElementById("lblSession").innerText = `${sessionData.user} (${sessionData.role})`;
+          setupRoleTabs();
+          fetchDatabase();
+        }
+      } catch (e) {
+        localStorage.removeItem('fss_tif_session');
+      }
+    }
+  });
+
+  function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    const newTheme = current === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', newTheme);
+    localStorage.setItem('fss_tif_theme', newTheme);
+    if (document.getElementById('dashboardView').style.display === 'block') eksekusiFilterLokal();
+  }
+
+  function showToast(msg, type = "success") {
+    const cont = document.getElementById('toastContainer');
+    const t = document.createElement('div');
+    t.className = 'toast';
+
+    let borderColor = type === "error" ? "var(--danger-color)" : "var(--success-color)";
+    let icon = type === "error" ? "❌" : "✅";
+    if (type === "info") {
+      borderColor = "var(--text-gold)";
+      icon = "ℹ️";
+    }
+
+    t.style.borderLeft = `5px solid ${borderColor}`;
+    t.innerHTML = `<span>${icon}</span> <span>${msg}</span>`;
+    cont.appendChild(t);
+    setTimeout(() => {
+      t.style.opacity = '0';
+      t.style.transform = 'translateX(100%)';
+      setTimeout(() => t.remove(), 300);
+    }, 3500);
+  }
+
+  function setupRoleTabs() {
+    const roleLower = (sessionData.role || "").toLowerCase();
+    document.getElementById("btnTabAdmin").style.display =
+      (roleLower.includes("admin") || roleLower.includes("super")) ? "block" : "none";
+  }
+
+  function prosesLogin() {
+    const user = document.getElementById("loginUser").value.trim();
+    const pin = document.getElementById("loginPin").value.trim();
+    const btn = document.getElementById("btnLogin");
+    if (!user || !pin) return showToast("Username dan PIN tidak boleh kosong!", "error");
+
+    const originalText = btn.innerHTML;
+    btn.innerHTML = `<span style="display:inline-block; animation:spin 1s linear infinite; margin-right:6px;">⏳</span> MEMPROSES...`;
+    btn.disabled = true;
+
+    google.script.run.withSuccessHandler(res => {
+      btn.innerHTML = originalText;
+      btn.disabled = false;
+      if (res.success) {
+        sessionData = { user: res.user, role: res.role, lokasiAkses: res.lokasiAkses };
+        localStorage.setItem('fss_tif_session', JSON.stringify(sessionData));
+        document.getElementById("lblSession").innerText = `${res.user} (${res.role})`;
+        document.getElementById("loginView").style.display = "none";
+        document.getElementById("mainAppView").style.display = "block";
+        setupRoleTabs();
+        fetchDatabase();
+        showToast("Berhasil Login ke Project FSS TIS!", "success");
+      } else {
+        showToast(res.error, "error");
+      }
+    }).withFailureHandler(() => {
+      btn.innerHTML = originalText;
+      btn.disabled = false;
+      showToast("Koneksi server gagal.", "error");
+    }).loginSistem(user, pin);
+  }
+
+  function logout() {
+    customConfirm("KONFIRMASI LOGOUT", "Apakah Anda yakin ingin keluar dari portal Project FSS TIS?").then((yakin) => {
+      if (yakin) {
+        localStorage.removeItem('fss_tif_session');
+        document.getElementById("mainAppView").style.display = "none";
+        document.getElementById("loginView").style.display = "block";
+        document.getElementById("loginPin").value = "";
+        sessionData = {};
+        showToast("Berhasil logout dari sistem.", "info");
+      }
+    });
+  }
+
+  function hitungHariDanMingguOtomatis() {
+    const loc = document.getElementById('lokasiProject').value;
+    const inputDateStr = document.getElementById('tanggal').value;
+    const wg = document.getElementById('mingguKe');
+    const hg = document.getElementById('hariKe');
+
+    if (!loc || !inputDateStr) return;
+
+    const logsSite = dbCache_History.filter(r => r.lokasiProject === loc);
+    if (logsSite.length === 0 || activeEditRowIdx !== null) {
+      if (activeEditRowIdx === null) { wg.value = 1; hg.value = 1; }
+      return;
+    }
+
+    const dates = logsSite.map(r => r.tanggal).sort();
+    const dateFirst = new Date(dates[0] + "T00:00:00");
+    const dateCurrent = new Date(inputDateStr + "T00:00:00");
+
+    const timeDiff = dateCurrent.getTime() - dateFirst.getTime();
+    if (timeDiff < 0) {
+      wg.value = 1; hg.value = 1;
+      return;
+    }
+
+    const diffDays = Math.floor(timeDiff / (1000 * 60 * 60 * 24));
+    wg.value = Math.floor(diffDays / 7) + 1;
+    hg.value = (diffDays % 7) + 1;
+  }
+
+  function fetchDatabase() {
+    google.script.run.withSuccessHandler(res => {
+      if (res.success) {
+        dbCache_Master = res.masterData || {};
+        dbCache_History = res.history || [];
+        dbCache_Users = res.usersList || [];
+
+        populateDropdowns();
+        renderProjectList();
+        renderUserManagement();
+        showToast("Sinkronisasi Database FSS TIS Berhasil.", "success");
+
+        const selForm = document.getElementById('lokasiProject');
+        if (selForm.options.length >= 2 && !selForm.value) {
+          selForm.selectedIndex = 1;
+          renderDynamicFormStages();
+        }
+      }
+    }).getInitialAppData(sessionData.role, sessionData.lokasiAkses);
+  }
+
+  function populateDropdowns() {
+    const selects = ['lokasiProject', 'adminSiteSelect', 'dbSiteFilter'];
+    const siteKeys = Object.keys(dbCache_Master).filter(loc => loc.toUpperCase() !== "ALL");
+    const allowedSites = (sessionData.lokasiAkses && sessionData.lokasiAkses.toUpperCase() !== "ALL")
+      ? siteKeys.filter(loc => loc.toLowerCase() === sessionData.lokasiAkses.toLowerCase())
+      : siteKeys;
+
+    selects.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const prevVal = el.value;
+
+      const defaultTxt = id === 'dbSiteFilter' ? '-- GABUNGAN SEMUA SITE --' : '-- Pilih Site Proyek --';
+      const defaultVal = id === 'dbSiteFilter' ? 'ALL' : '';
+
+      el.innerHTML = `<option value="${defaultVal}" ${id !== 'dbSiteFilter' ? 'disabled' : ''} selected>${defaultTxt}</option>`;
+      const listToUse = (id === 'adminSiteSelect') ? siteKeys : allowedSites;
+      listToUse.forEach(loc => {
+        el.innerHTML += `<option value="${escAttr(loc)}">${loc}</option>`;
+      });
+
+      if (prevVal && Array.from(el.options).some(o => o.value === prevVal)) {
+        el.value = prevVal;
+      }
+    });
+
+    const elUserLoc = document.getElementById('admUser_loc');
+    if (elUserLoc) {
+      elUserLoc.innerHTML = '<option value="ALL">ALL (Semua Site)</option>';
+      siteKeys.forEach(loc => {
+        elUserLoc.innerHTML += `<option value="${escAttr(loc)}">${loc}</option>`;
+      });
+    }
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-link').forEach(el => {
+      el.classList.toggle('active', el.getAttribute('data-tab') === tab);
+    });
+    document.getElementById('formView').style.display = tab === 'form' ? 'block' : 'none';
+    document.getElementById('dashboardView').style.display = tab === 'dashboard' ? 'block' : 'none';
+    document.getElementById('adminView').style.display = tab === 'admin' ? 'block' : 'none';
+    if (tab === 'dashboard') eksekusiFilterLokal();
+  }
+
+  function renderDynamicFormStages() {
+    const loc = document.getElementById('lokasiProject').value;
+    if (!loc || !dbCache_Master[loc]) return;
+
+    const proj = dbCache_Master[loc];
+    document.getElementById('namaPo').value = proj.po || "";
+    document.getElementById('sowMeta').value = proj.sow || "";
+
+    if (activeEditRowIdx === null) {
+      document.getElementById('picIncharge').value = sessionData.user;
+    }
+
+    hitungHariDanMingguOtomatis();
+
+    const container = document.getElementById('dynamicStagesContainer');
+    container.innerHTML = "";
+
+    if (!proj.devices || proj.devices.length === 0) {
+      container.innerHTML = `<div style="color:var(--danger-color); padding:20px; border:1px dashed var(--danger-color); border-radius:10px;">⚠️ Data BQ perangkat kosong. Minta Admin menyetel matriks di tab Admin &amp; Logistik.</div>`;
+      return;
+    }
+
+    let prevData = {};
+    if (activeEditRowIdx !== null) {
+      const editLog = dbCache_History.find(h => h.rowIdx === activeEditRowIdx);
+      if (editLog) prevData = editLog.stagesDataJson || {};
+    } else {
+      const siteHistory = dbCache_History.filter(h => h.lokasiProject === loc);
+      if (siteHistory.length > 0) prevData = siteHistory[0].stagesDataJson || {};
+    }
+
+    CATEGORIES.forEach(catObj => {
+      const devicesInCat = proj.devices.filter(d => d.category === catObj.key);
+      if (devicesInCat.length === 0) return;
+
+      let html = `<div class="category-header ${catObj.class}">${catObj.title}</div>`;
+      html += `<div class="table-responsive"><table style="margin-bottom:0;"><thead><tr>
+                 <th style="background:transparent; text-align:left;">Komponen Pekerjaan / Material</th>
+                 <th style="width:75px; text-align:center; background:transparent;">Bobot(%)</th>
+                 <th style="width:75px; text-align:center; background:transparent;">Target</th>
+                 <th style="width:110px; text-align:center; background:transparent;">Aktual</th>
+               </tr></thead><tbody>`;
+
+      devicesInCat.forEach(dev => {
+        const isHeader = String(dev.isHeader) === "true" || dev.isHeader === true;
+        if (isHeader) {
+          html += `<tr style="background: rgba(251, 191, 36, 0.06);">
+                     <td colspan="4" style="color:var(--text-gold); font-weight:900; letter-spacing:0.5px;">${dev.no ? dev.no + '. ' : ''}${dev.name}</td>
+                   </tr>`;
+        } else {
+          const prevVal = prevData[dev.name] !== undefined ? prevData[dev.name] : 0;
+          html += `<tr>
+                     <td style="padding-left: 20px;">${dev.no ? dev.no + '. ' : ''}${dev.name}</td>
+                     <td style="text-align:center; font-weight:bold; color:var(--text-muted);">${dev.bobot}%</td>
+                     <td style="text-align:center; color:var(--text-gold); font-weight:bold;">${dev.target}</td>
+                     <td style="text-align:center;">
+                       <input type="number" step="0.01" class="matrix-input input-qty"
+                         data-cat="${catObj.key}" data-dev="${escAttr(dev.name)}"
+                         data-tgt="${dev.target}" data-bobot="${dev.bobot}"
+                         value="${prevVal}" min="0" max="${dev.target}">
+                     </td>
+                   </tr>`;
+        }
+      });
+      html += `</tbody></table></div>`;
+      container.innerHTML += html;
+    });
+  }
+
+  function aktifkanModeEditLaporan(rowIdx) {
+    const logToEdit = dbCache_History.find(r => r.rowIdx === rowIdx);
+    if (!logToEdit) return showToast("Data laporan tidak ditemukan.", "error");
+
+    customConfirm("MODE REVISI DATA", `Yakin ingin mengedit data laporan tanggal <b>${logToEdit.tanggal}</b>?`).then(yakin => {
+      if (!yakin) return;
+
+      activeEditRowIdx = rowIdx;
+      switchTab('form');
+
+      document.getElementById('badgeEditIndicator').style.display = 'block';
+      document.getElementById('txtEditDate').innerText = logToEdit.tanggal;
+
+      document.getElementById('tanggal').value = logToEdit.tanggal;
+      document.getElementById('mingguKe').value = logToEdit.mingguKe;
+      document.getElementById('hariKe').value = logToEdit.hariKe;
+      document.getElementById('jumlahTim').value = logToEdit.jumlahTim;
+      document.getElementById('picIncharge').value = logToEdit.picIncharge;
+
+      document.getElementById('lokasiProject').value = logToEdit.lokasiProject;
+      document.getElementById('lokasiProject').disabled = true;
+
+      document.getElementById('detailKerja').value = logToEdit.aktivitas;
+      document.getElementById('rencanaBesok').value = logToEdit.rencanaBesok;
+      document.getElementById('kendala').value = logToEdit.kendala === "-" ? "" : logToEdit.kendala;
+      document.getElementById('solusi').value = logToEdit.solusi === "-" ? "" : logToEdit.solusi;
+
+      renderDynamicFormStages();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  function cancelModeEdit() {
+    activeEditRowIdx = null;
+    document.getElementById('badgeEditIndicator').style.display = 'none';
+    document.getElementById('lokasiProject').disabled = false;
+    document.getElementById('reportForm').reset();
+    document.getElementById('tanggal').valueAsDate = new Date();
+    document.getElementById('picIncharge').value = sessionData.user;
+    renderDynamicFormStages();
+    showToast("Mode modifikasi dibatalkan.", "info");
+  }
+
+  function eksekusiHapusLaporan(rowIdx) {
+    customConfirm("HAPUS LAPORAN", "Yakin ingin menghapus baris laporan ini secara permanen?").then(yakin => {
+      if (!yakin) return;
+      google.script.run.withSuccessHandler(res => {
+        if (res.success) {
+          dbCache_History = res.history;
+          eksekusiFilterLokal();
+          showToast("Laporan berhasil dihapus.", "success");
+        } else {
+          showToast(res.error, "error");
+        }
+      }).hapusLaporanHarianBaris(rowIdx, sessionData.role, sessionData.lokasiAkses);
+    });
+  }
+
+  /* =====================================================================
+     SUBMIT FORM LAPORAN HARIAN
+     ===================================================================== */
+  const reportFormEl = document.getElementById('reportForm');
+  if (reportFormEl) {
+    reportFormEl.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const loc = document.getElementById('lokasiProject').value;
+      if (!loc) return showToast("Pilih lokasi site terlebih dahulu!", "error");
+
+      const btn = document.getElementById('btnSubmitForm');
+      const oriTxt = btn.innerHTML;
+      btn.innerHTML = `<span style="display:inline-block; animation:spin 1s linear infinite; margin-right:6px;">⏳</span> MENGKALKULASI...`;
+      btn.disabled = true;
+
+      let stagesDataJson = {};
+      let totalProgress = 0;
+
+      document.querySelectorAll('.matrix-input').forEach(input => {
+        const val = parseFloat(input.value) || 0;
+        const devName = input.getAttribute('data-dev');
+        const tgt = parseFloat(input.getAttribute('data-tgt')) || 1;
+        const bobot = parseFloat(input.getAttribute('data-bobot')) || 0;
+
+        stagesDataJson[devName] = val;
+        totalProgress += (val / tgt) * bobot;
+      });
+
+      const payload = {
+        rowIdx: activeEditRowIdx,
+        userRole: sessionData.role,
+        lokasiAkses: sessionData.lokasiAkses,
+        tanggal: document.getElementById('tanggal').value,
+        mingguKe: parseInt(document.getElementById('mingguKe').value) || 1,
+        hariKe: parseInt(document.getElementById('hariKe').value) || 1,
+        lokasiProject: loc,
+        picIncharge: document.getElementById('picIncharge').value,
+        namaPo: document.getElementById('namaPo').value,
+        sowMeta: document.getElementById('sowMeta').value,
+        jumlahTim: document.getElementById('jumlahTim').value,
+        progress: totalProgress.toFixed(2) + "%",
+        aktivitas: document.getElementById('detailKerja').value,
+        rencanaBesok: document.getElementById('rencanaBesok').value || "-",
+        kendala: document.getElementById('kendala').value || "-",
+        solusi: document.getElementById('solusi').value || "-",
+        stagesDataJson: stagesDataJson
+      };
+
+      lastSubmittedLokasi = loc;
+
+      google.script.run.withSuccessHandler(res => {
+        btn.innerHTML = oriTxt;
+        btn.disabled = false;
+        if (res.success) {
+          dbCache_History = res.history;
+          teksLaporanGlobal = res.reportText;
+          document.getElementById('resText').value = teksLaporanGlobal;
+          document.getElementById('resultBox').style.display = 'block';
+
+          activeEditRowIdx = null;
+          document.getElementById('badgeEditIndicator').style.display = 'none';
+          document.getElementById('lokasiProject').disabled = false;
+          document.getElementById('detailKerja').value = "";
+          document.getElementById('rencanaBesok').value = "";
+          document.getElementById('kendala').value = "";
+          document.getElementById('solusi').value = "";
+          document.getElementById('picIncharge').value = sessionData.user;
+          renderDynamicFormStages();
+
+          showToast("Laporan progres FSS TIS berhasil tersimpan!", "success");
+          document.getElementById('resultBox').scrollIntoView({ behavior: 'smooth' });
+        } else {
+          showToast(res.error, "error");
+        }
+      }).withFailureHandler(() => {
+        btn.innerHTML = oriTxt;
+        btn.disabled = false;
+        showToast("Koneksi gagal.", "error");
+      }).submitDailyReport(payload);
+    });
+  }
+
+  function shareWa() {
+    if (teksLaporanGlobal) {
+      window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(teksLaporanGlobal), '_blank');
+    }
+  }
+
+  function kirimTelegram() {
+    if (!teksLaporanGlobal) return;
+    const btnTg = document.getElementById("btnTg");
+    const ori = btnTg.innerHTML;
+    btnTg.disabled = true;
+    btnTg.innerHTML = `⏳ Mengirim...`;
+
+    google.script.run.withSuccessHandler(function(res) {
+      btnTg.disabled = false;
+      btnTg.innerHTML = ori;
+      if (res.success) showToast("Laporan sukses diteruskan ke Telegram!", "success");
+      else showToast("Gagal kirim: " + res.error, "error");
+    }).withFailureHandler(function() {
+      btnTg.disabled = false;
+      btnTg.innerHTML = ori;
+      showToast("Error koneksi.", "error");
+    }).sendToTelegramBackend(teksLaporanGlobal, lastSubmittedLokasi);
+  }
+
+  /* =====================================================================
+     DASHBOARD SUMMARY, KURVA-S & RIWAYAT
+     ===================================================================== */
+  function renderSummaryProjectCards() {
+    const wrapper = document.getElementById("summaryProjectGrid");
+    if (!wrapper) return;
+    wrapper.innerHTML = "";
+
+    let siteKeys = Object.keys(dbCache_Master).filter(k => k.toUpperCase() !== "ALL");
+    if (sessionData.lokasiAkses && sessionData.lokasiAkses.toUpperCase() !== "ALL") {
+      siteKeys = siteKeys.filter(k => k.toLowerCase() === sessionData.lokasiAkses.toLowerCase());
+    }
+
+    if (siteKeys.length === 0) {
+      wrapper.innerHTML = '<div style="color:var(--text-muted); font-size:12px; grid-column:1/-1; text-align:center;">Belum ada site proyek terdaftar.</div>';
+      return;
+    }
+
+    siteKeys.sort((a, b) => {
+      const logA = dbCache_History.find(r => r.lokasiProject === a);
+      const logB = dbCache_History.find(r => r.lokasiProject === b);
+      const progA = logA ? (parseFloat(logA.progress) || 0) : 0;
+      const progB = logB ? (parseFloat(logB.progress) || 0) : 0;
+      return progB - progA;
+    });
+
+    siteKeys.forEach(locKey => {
+      const logs = dbCache_History.filter(r => r.lokasiProject === locKey);
+      const latestLog = logs[0];
+      const progStr = latestLog ? latestLog.progress : "0.00%";
+      const numVal = parseFloat(progStr) || 0;
+
+      let badgeClass = "bg-red";
+      if (numVal >= 90) badgeClass = "bg-emerald";
+      else if (numVal >= 60) badgeClass = "bg-yellow";
+      else if (numVal >= 25) badgeClass = "bg-orange";
+
+      let waktuText = "-";
+      let picText = "-";
+      if (latestLog && latestLog.tanggal) {
+        waktuText = `${latestLog.tanggal} (Wk ${latestLog.mingguKe}, H ${latestLog.hariKe})`;
+        picText = `${latestLog.picIncharge || "-"}`;
+      }
+
+      const card = document.createElement("div");
+      card.className = "summary-card";
+      card.onclick = function() {
+        document.getElementById("dbSiteFilter").value = locKey;
+        eksekusiFilterLokal();
+        showToast(`Filter aktif untuk site ${locKey}`, "info");
+      };
+
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="summary-badge ${badgeClass}">${progStr}</span>
+          <span style="color:var(--primary-accent); font-weight:900;">›</span>
+        </div>
+        <div class="summary-title">${locKey}</div>
+        <div class="summary-sub" style="color: var(--text-gold); font-weight: 700; margin-top: 8px;">📅 ${waktuText}</div>
+        <div class="summary-sub" style="color: #fb7185; font-weight: 700;">👤 PIC: ${picText}</div>
+      `;
+      wrapper.appendChild(card);
+    });
+  }
+
+  function eksekusiFilterLokal() {
+    try {
+      const filterVal = document.getElementById('dbSiteFilter').value;
+      let terfilter = dbCache_History;
+
+      if (filterVal !== "ALL") {
+        terfilter = dbCache_History.filter(r => r.lokasiProject === filterVal);
+      }
+
+      renderSummaryProjectCards();
+
+      if (filterVal !== "ALL") {
+        const projObj = dbCache_Master[filterVal];
+        if (projObj) {
+          drawSCurveChart(filterVal, terfilter, projObj);
+          drawCategoryBars(filterVal, terfilter.length > 0 ? terfilter[0].stagesDataJson : null, projObj);
+        }
+      } else {
+        if (sCurveChartInstance) {
+          sCurveChartInstance.destroy();
+          sCurveChartInstance = null;
+        }
+        const catContainer = document.getElementById('dashboardBarsContainer');
+        if (catContainer) {
+          catContainer.innerHTML = `<div style="text-align:center; color:var(--text-muted); font-size:12px; padding:12px;">Pilih salah satu site pada filter atau klik kartu Summary Project di atas untuk menampilkan grafik Kurva-S &amp; kontribusi kategori.</div>`;
+        }
+      }
+
+      const tbody = document.getElementById('historyBody');
+      if (!tbody) return;
+      tbody.innerHTML = "";
+
+      if (terfilter.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:20px;">Belum ada riwayat laporan harian.</td></tr>`;
+        return;
+      }
+
+      terfilter.forEach(r => {
+        const det = String(r.aktivitas || "-").replace(/\n/g, '<br>');
+        const plan = String(r.rencanaBesok || "-").replace(/\n/g, '<br>');
+        const kendalaText = r.kendala && r.kendala !== "-" ? `<div style="color:#fb7185; margin-bottom:6px;">⚠️ <b>Kendala:</b><br>${String(r.kendala).replace(/\n/g, '<br>')}</div>` : '';
+        const solusiText = r.solusi && r.solusi !== "-" ? `<div style="color:#34d399;">💡 <b>Solusi:</b><br>${String(r.solusi).replace(/\n/g, '<br>')}</div>` : '';
+        const kendalaSolusiCol = (kendalaText || solusiText) ? `${kendalaText}${solusiText}` : '<span style="color:var(--text-muted);">- Nihil -</span>';
+
+        const roleLower = (sessionData.role || "").toLowerCase();
+        const isAdmin = roleLower.includes("admin") || roleLower.includes("super");
+        let hakEdit = false;
+        const hakHapus = isAdmin;
+
+        if (isAdmin) {
+          hakEdit = true;
+        } else {
+          const tglSekarang = new Date().toISOString().split('T')[0];
+          const tglKemarinObj = new Date();
+          tglKemarinObj.setDate(tglKemarinObj.getDate() - 1);
+          const tglKemarin = tglKemarinObj.toISOString().split('T')[0];
+          if (r.tanggal === tglSekarang || r.tanggal === tglKemarin) hakEdit = true;
+        }
+
+        const btnEditHtml = hakEdit
+          ? `<button type="button" class="btn-action-sm" style="background:var(--text-gold); color:#1f1116; width:100%; margin-bottom:5px;" onclick="aktifkanModeEditLaporan(${r.rowIdx})">📝 EDIT</button>`
+          : `<span style="font-size:10px; color:var(--text-muted); display:block; text-align:center;">Terkunci</span>`;
+        const btnDelHtml = hakHapus
+          ? `<button type="button" class="btn-action-sm" style="background:var(--danger-color); color:#fff; width:100%;" onclick="eksekusiHapusLaporan(${r.rowIdx})">🗑️ HAPUS</button>`
+          : '';
+
+        tbody.innerHTML += `<tr>
+          <td><b>${r.tanggal}</b><br><span style="font-size:10px; color:var(--text-muted);">Wk ${r.mingguKe}, H ${r.hariKe}</span></td>
+          <td><b>${r.lokasiProject}</b><br><span style="font-size:10px; color:var(--text-muted);">PIC: ${r.picIncharge}</span></td>
+          <td style="color:var(--text-gold); font-weight:900; font-size:14px; text-align:center;">${r.progress}</td>
+          <td style="font-size:12px;">${det}</td>
+          <td style="font-size:12px;">${plan}</td>
+          <td style="font-size:11px;">${kendalaSolusiCol}</td>
+          <td style="text-align:center;">${btnEditHtml}${btnDelHtml}</td>
+        </tr>`;
+      });
+    } catch (err) {
+      console.error("Dashboard Render Error: ", err);
+    }
+  }
+
+  function drawCategoryBars(loc, latestActuals, projObj) {
+    const container = document.getElementById('dashboardBarsContainer');
+    if (!container) return;
+    container.innerHTML = "";
+    if (!projObj || !projObj.devices) return;
+
+    CATEGORIES.forEach(cat => {
+      let totalBobotKategori = 0;
+      let capaianKategori = 0;
+      const devs = projObj.devices.filter(d => d.category === cat.key && !d.isHeader && String(d.isHeader) !== "true");
+      devs.forEach(d => {
+        totalBobotKategori += Number(d.bobot) || 0;
+        if (latestActuals && d.target > 0) {
+          capaianKategori += ((Number(latestActuals[d.name]) || 0) / d.target) * (Number(d.bobot) || 0);
+        }
+      });
+      const pctFull = totalBobotKategori > 0 ? Math.min(100, (capaianKategori / totalBobotKategori) * 100) : 0;
+      container.innerHTML += `
+        <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:5px; margin-top:14px; text-transform:uppercase; font-weight:800;">
+          <span style="color:${cat.color};">${cat.title}</span>
+          <span style="color:var(--text-heading);">${capaianKategori.toFixed(2)}% / ${totalBobotKategori.toFixed(2)}%</span>
+        </div>
+        <div style="background:rgba(0,0,0,0.18); border-radius:10px; height:12px; border:1px solid var(--border-color); overflow:hidden;">
+          <div style="background:${cat.color}; height:100%; width:${pctFull}%; transition:width 0.8s ease; border-radius:10px;"></div>
+        </div>`;
+    });
+  }
+
+  function drawSCurveChart(loc, siteHistory, proj) {
+    const ctx = document.getElementById('sCurveChart');
+    if (!ctx) return;
+    if (sCurveChartInstance) sCurveChartInstance.destroy();
+
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const textColor = isLight ? '#2b1a20' : '#f8fafc';
+    const gridColor = isLight ? '#efe2e6' : 'rgba(255, 241, 242, 0.08)';
+
+    let weeksCount = proj.targetKurvaS ? proj.targetKurvaS.length : 24;
+    if (weeksCount === 0) weeksCount = 24;
+
+    const targetArr = proj.targetKurvaS || new Array(weeksCount).fill(0);
+    const labels = [];
+    for (let i = 1; i <= weeksCount; i++) labels.push("Wk " + i);
+    const actualArr = new Array(weeksCount).fill(null);
+
+    siteHistory.forEach(log => {
+      const wIdx = parseInt(log.mingguKe) - 1;
+      if (wIdx >= 0 && wIdx < weeksCount) {
+        const pVal = parseFloat(log.progress) || 0;
+        if (actualArr[wIdx] === null || pVal > actualArr[wIdx]) actualArr[wIdx] = pVal;
+      }
+    });
+
+    let lastKnown = 0;
+    for (let i = 0; i < weeksCount; i++) {
+      if (actualArr[i] !== null) {
+        lastKnown = actualArr[i];
+      } else if (i < weeksCount && lastKnown > 0) {
+        let hasFuture = false;
+        for (let j = i + 1; j < weeksCount; j++) if (actualArr[j] !== null) hasFuture = true;
+        if (hasFuture) actualArr[i] = lastKnown;
+      }
+    }
+
+    const deviasiArr = new Array(weeksCount).fill(null);
+    const deviasiBgColors = [];
+    let minimumY = 0;
+
+    for (let i = 0; i < weeksCount; i++) {
+      if (actualArr[i] !== null) {
+        const dev = actualArr[i] - (Number(targetArr[i]) || 0);
+        deviasiArr[i] = parseFloat(dev.toFixed(2));
+        deviasiBgColors.push(dev >= 0 ? 'rgba(16, 185, 129, 0.82)' : 'rgba(244, 63, 94, 0.82)');
+        if (dev < minimumY) minimumY = Math.floor(dev) - 2;
+      } else {
+        deviasiArr[i] = null;
+        deviasiBgColors.push('transparent');
+      }
+    }
+
+    sCurveChartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            type: 'line',
+            label: 'Target Kumulatif (%)',
+            data: targetArr,
+            borderColor: '#f59e0b',
+            borderDash: [6, 5],
+            borderWidth: 2.5,
+            tension: 0.35,
+            pointRadius: 3
+          },
+          {
+            type: 'line',
+            label: 'Progres Aktual FSS TIS (%)',
+            data: actualArr,
+            borderColor: '#e11d48',
+            backgroundColor: 'rgba(225, 29, 72, 0.20)',
+            borderWidth: 3,
+            tension: 0.35,
+            fill: true,
+            pointRadius: 4,
+            pointBackgroundColor: '#e11d48'
+          },
+          {
+            type: 'bar',
+            label: 'Deviasi (%)',
+            data: deviasiArr,
+            backgroundColor: deviasiBgColors,
+            borderRadius: 5
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: {
+            suggestedMin: minimumY,
+            max: 105,
+            grid: { color: gridColor },
+            ticks: { color: textColor, font: { weight: 'bold' } }
+          },
+          x: {
+            grid: { color: gridColor },
+            ticks: { color: textColor, font: { size: 10 }, maxRotation: 45 }
+          }
+        },
+        plugins: {
+          legend: { labels: { color: textColor, font: { weight: 'bold' } } },
+          tooltip: {
+            backgroundColor: isLight ? 'rgba(255,255,255,0.96)' : 'rgba(29,18,23,0.96)',
+            titleColor: isLight ? '#1f1116' : '#fff1f2',
+            bodyColor: isLight ? '#3a242d' : '#f8fafc',
+            borderColor: gridColor,
+            borderWidth: 1
+          }
+        }
+      }
+    });
+  }
+
+  function exportSCurveToExcel() {
+    const loc = document.getElementById('dbSiteFilter').value;
+    if (!loc || loc === "ALL") {
+      showToast("Pilih salah satu site yang spesifik untuk men-download Kurva!", "error");
+      return;
+    }
+    const proj = dbCache_Master[loc];
+    const siteHistory = dbCache_History.filter(h => h.lokasiProject === loc);
+
+    const weeksCount = proj.targetKurvaS ? proj.targetKurvaS.length : 24;
+    const targetArr = proj.targetKurvaS || new Array(weeksCount).fill(0);
+    const actualArr = new Array(weeksCount).fill(null);
+
+    siteHistory.forEach(log => {
+      const wIdx = parseInt(log.mingguKe) - 1;
+      if (wIdx >= 0 && wIdx < weeksCount) {
+        const pVal = parseFloat(log.progress) || 0;
+        if (actualArr[wIdx] === null || pVal > actualArr[wIdx]) actualArr[wIdx] = pVal;
+      }
+    });
+
+    let lastKnown = 0;
+    for (let i = 0; i < weeksCount; i++) {
+      if (actualArr[i] !== null) {
+        lastKnown = actualArr[i];
+      } else if (i < weeksCount && lastKnown > 0) {
+        let hasFuture = false;
+        for (let j = i + 1; j < weeksCount; j++) if (actualArr[j] !== null) hasFuture = true;
+        if (hasFuture) actualArr[i] = lastKnown;
+      }
+    }
+
+    const aoa = [["Minggu Ke", "Target Kumulatif (%)", "Progres Aktual (%)", "Deviasi (%)"]];
+    for (let i = 0; i < weeksCount; i++) {
+      const target = Number(targetArr[i]) || 0;
+      const actual = actualArr[i] !== null ? actualArr[i] : 0;
+      const deviasi = (actual - target).toFixed(2);
+      aoa.push([`Minggu Ke-${i + 1}`, target + "%", actual + "%", deviasi + "%"]);
+    }
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Kurva_FSS_TIF");
+    XLSX.writeFile(wb, `Kurva_FSS_TIF_${loc.replace(/\s+/g, '_')}.xlsx`);
+    showToast("File Excel Data Kurva berhasil di-download!", "success");
+  }
+
+  /* =====================================================================
+     ADMIN: MANAJEMEN SITE PROYEK
+     ===================================================================== */
+  function aktifkanModeEditSiteProyek(locKey) {
+    const p = dbCache_Master[locKey];
+    if (!p) return;
+    activeEditSiteKey = locKey;
+
+    document.getElementById("badgeEditSiteIndicator").style.display = "block";
+    document.getElementById("txtEditSiteName").innerText = locKey;
+    document.getElementById("titleAdminForm").innerText = "MODIFIKASI / PERBARUI DATA SITE PROYEK";
+    document.getElementById("btnSaveNewProj").querySelector('span').innerText = "PERBARUI DATA SITE PROYEK";
+
+    document.getElementById("newProj_loc").value = locKey;
+    document.getElementById("newProj_po").value = p.po || "";
+    document.getElementById("newProj_sow").value = p.sow || "";
+    document.getElementById("newProj_chat").value = p.telegramChatId || "";
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast("Form dialihkan ke mode Edit Site.", "info");
+  }
+
+  function cancelModeEditSiteProyek() {
+    activeEditSiteKey = null;
+    document.getElementById("badgeEditSiteIndicator").style.display = "none";
+    document.getElementById("titleAdminForm").innerText = "🏢 FORM REGISTRASI SITE PROYEK FSS TIS BARU";
+    document.getElementById("btnSaveNewProj").querySelector('span').innerText = "DAFTARKAN SITE BARU";
+    document.getElementById("newProj_loc").value = "";
+    document.getElementById("newProj_po").value = "";
+    document.getElementById("newProj_sow").value = "";
+    document.getElementById("newProj_chat").value = "";
+    showToast("Mode revisi data site dinonaktifkan.", "info");
+  }
+
+  function tambahProyekBaru(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSaveNewProj');
+    const ori = btn.innerHTML;
+    btn.innerHTML = "⏳ MEMPROSES...";
+    btn.disabled = true;
+
+    const payload = {
+      lokasi: document.getElementById('newProj_loc').value.trim(),
+      po: document.getElementById('newProj_po').value.trim(),
+      sow: document.getElementById('newProj_sow').value.trim(),
+      chatId: document.getElementById('newProj_chat').value.trim(),
+      actorRole: sessionData.role,
+      isEditMode: activeEditSiteKey !== null,
+      oldLokasiKey: activeEditSiteKey
+    };
+
+    google.script.run.withSuccessHandler(res => {
+      btn.innerHTML = ori;
+      btn.disabled = false;
+      if (res.success) {
+        dbCache_Master = res.masterData;
+        populateDropdowns();
+        renderProjectList();
+        cancelModeEditSiteProyek();
+        showToast("Data Site Proyek FSS TIS berhasil disimpan!", "success");
+      } else {
+        showToast(res.error, "error");
+      }
+    }).withFailureHandler(() => {
+      btn.innerHTML = ori;
+      btn.disabled = false;
+      showToast("Koneksi gagal.", "error");
+    }).simpanProyekBaru(payload);
+  }
+
+  function renderProjectList() {
+    const tbody = document.getElementById('adminProjectRows');
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    const siteKeys = Object.keys(dbCache_Master).filter(k => k.toUpperCase() !== "ALL");
+    if (siteKeys.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:16px;">Belum ada site proyek terdaftar.</td></tr>`;
+      return;
+    }
+    siteKeys.forEach(loc => {
+      const p = dbCache_Master[loc];
+      tbody.innerHTML += `<tr>
+        <td><b>${loc}</b></td>
+        <td>${p.po}</td>
+        <td>${p.sow}</td>
+        <td style="font-family:monospace;">${p.telegramChatId || '-'}</td>
+        <td style="text-align:center; display:flex; gap:6px; justify-content:center;">
+          <button type="button" class="btn-action-sm" style="background:var(--text-gold); color:#1f1116;" onclick="aktifkanModeEditSiteProyek('${escAttr(loc)}')">📝 EDIT</button>
+          <button type="button" class="btn-action-sm" style="background:var(--danger-color); color:#fff;" onclick="hapusSiteProyek('${escAttr(loc)}')">🗑️ HAPUS</button>
+        </td>
+      </tr>`;
+    });
+  }
+
+  function hapusSiteProyek(loc) {
+    customConfirm("HAPUS PROYEK", `Hapus seluruh konfigurasi master untuk site <b>${loc}</b>? (Data riwayat log tidak akan terhapus).`).then((yakin) => {
+      if (!yakin) return;
+      google.script.run.withSuccessHandler(res => {
+        if (res.success) {
+          dbCache_Master = res.masterData;
+          populateDropdowns();
+          renderProjectList();
+          showToast("Site proyek dihapus!", "success");
+        } else {
+          showToast(res.error, "error");
+        }
+      }).hapusProyekSite(loc, sessionData.role);
+    });
+  }
+
+  /* =====================================================================
+     ADMIN: MANAJEMEN USER
+     ===================================================================== */
+  function renderUserManagement() {
+    const tbody = document.getElementById('adminUserRows');
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    if (!dbCache_Users || dbCache_Users.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Tidak ada data user.</td></tr>`;
+      return;
+    }
+    dbCache_Users.forEach(u => {
+      const btnHapus = (u.username.toLowerCase() === 'admin')
+        ? '<span style="font-size:10px; color:var(--text-muted);">Master</span>'
+        : `<button type="button" class="btn-action-sm" style="background:var(--danger-color); color:#fff;" onclick="hapusAdminUser('${escAttr(u.username)}')">🗑️</button>`;
+      tbody.innerHTML += `<tr>
+        <td><b>${u.username}</b></td>
+        <td style="font-family:monospace; color:var(--text-gold); font-weight:bold;">${u.pin}</td>
+        <td>${u.role}</td>
+        <td>${u.lokasiAkses}</td>
+        <td style="text-align:center; display:flex; gap:6px; justify-content:center; align-items:center;">
+          <button type="button" class="btn-action-sm" style="background:var(--text-gold); color:#1f1116;" onclick="editAdminUser('${escAttr(u.username)}', '${escAttr(u.pin)}', '${escAttr(u.role)}', '${escAttr(u.lokasiAkses)}')">📝 EDIT</button>
+          ${btnHapus}
+        </td>
+      </tr>`;
+    });
+  }
+
+  function saveAdminUser() {
+    const u = document.getElementById('admUser_name').value.trim();
+    const p = document.getElementById('admUser_pin').value.trim();
+    const r = document.getElementById('admUser_role').value;
+    const l = document.getElementById('admUser_loc').value.trim();
+    if (!u || !p || !l) return showToast("Lengkapi form user terlebih dahulu!", "error");
+
+    const btn = document.getElementById('btnSaveUser');
+    const ori = btn.innerHTML;
+    btn.innerHTML = "⏳ MENYIMPAN...";
+    btn.disabled = true;
+
+    google.script.run.withSuccessHandler(res => {
+      btn.innerHTML = ori;
+      btn.disabled = false;
+      if (res.success) {
+        dbCache_Users = res.usersList || [];
+        renderUserManagement();
+        document.getElementById('admUser_name').value = "";
+        document.getElementById('admUser_pin').value = "";
+        showToast("Data akun berhasil disimpan!", "success");
+      } else {
+        showToast(res.error, "error");
+      }
+    }).simpanAkunUser({ username: u, pin: p, role: r, lokasiAkses: l, actorRole: sessionData.role });
+  }
+
+  function editAdminUser(u, p, r, l) {
+    document.getElementById('admUser_name').value = u;
+    document.getElementById('admUser_pin').value = p;
+    document.getElementById('admUser_role').value = r;
+
+    const locDropdown = document.getElementById('admUser_loc');
+    const optionExists = Array.from(locDropdown.options).some(opt => opt.value === l);
+    if (!optionExists) {
+      const opt = document.createElement('option');
+      opt.value = l;
+      opt.innerText = l;
+      locDropdown.appendChild(opt);
+    }
+    locDropdown.value = l;
+
+    showToast("Mode Edit aktif. Ubah data lalu klik Simpan.", "info");
+    document.getElementById('admUser_name').focus();
+  }
+
+  function hapusAdminUser(u) {
+    customConfirm("HAPUS PENGGUNA", `Hapus hak akses login untuk <b>${u}</b>?`).then((yakin) => {
+      if (!yakin) return;
+      google.script.run.withSuccessHandler(res => {
+        if (res.success) {
+          dbCache_Users = res.usersList || [];
+          renderUserManagement();
+          showToast("User dihapus!", "success");
+        } else {
+          showToast(res.error, "error");
+        }
+      }).hapusAkunUser(u, sessionData.role);
+    });
+  }
+
+  /* =====================================================================
+     ADMIN: KONFIGURASI KURVA-S & MASTER BoQ
+     ===================================================================== */
+  function loadAdminData() {
+    const loc = document.getElementById('adminSiteSelect').value;
+    const cont = document.getElementById('adminDeviceRows');
+    const kurvaCont = document.getElementById('adminKurvaSInputs');
+    cont.innerHTML = "";
+    kurvaCont.innerHTML = "";
+    if (!loc || !dbCache_Master[loc]) return;
+
+    const targetS = dbCache_Master[loc].targetKurvaS || new Array(24).fill(0);
+    const countWeeks = targetS.length > 0 ? targetS.length : 24;
+    document.getElementById('adm_week_count').value = countWeeks;
+
+    for (let w = 1; w <= countWeeks; w++) {
+      kurvaCont.innerHTML += `<div style="min-width:64px; text-align:center;">
+        <label style="font-size:9px;">Wk ${w}</label>
+        <input type="number" id="adm_S_W${w}" value="${targetS[w - 1] || 0}" max="100" min="0" step="0.01" style="padding:8px; text-align:center; font-weight:bold;">
+      </div>`;
+    }
+    const devs = dbCache_Master[loc].devices || [];
+    devs.forEach(d => addAdminDeviceRow(d.name, d.target, d.category, d.bobot, d.no, d.isHeader));
+  }
+
+  function ubahJumlahMinggu() {
+    const count = parseInt(document.getElementById("adm_week_count").value) || 24;
+    const kurvaCont = document.getElementById('adminKurvaSInputs');
+
+    const currentVals = [];
+    for (let w = 1; w <= 104; w++) {
+      const inp = document.getElementById(`adm_S_W${w}`);
+      if (inp) currentVals.push(inp.value);
+      else break;
+    }
+
+    kurvaCont.innerHTML = "";
+    for (let w = 1; w <= count; w++) {
+      const val = currentVals[w - 1] || 0;
+      kurvaCont.innerHTML += `<div style="min-width:64px; text-align:center;">
+        <label style="font-size:9px;">Wk ${w}</label>
+        <input type="number" id="adm_S_W${w}" value="${val}" max="100" min="0" step="0.01" style="padding:8px; text-align:center; font-weight:bold;">
+      </div>`;
+    }
+  }
+
+  function toggleHeaderRow(cb) {
+    const row = cb.closest('.admin-matrix-row');
+    if (cb.checked) {
+      row.classList.add('is-header');
+      row.querySelector('.adm-tgt').disabled = true;
+      row.querySelector('.adm-bobot').disabled = true;
+    } else {
+      row.classList.remove('is-header');
+      row.querySelector('.adm-tgt').disabled = false;
+      row.querySelector('.adm-bobot').disabled = false;
+    }
+  }
+
+  function addAdminDeviceRow(n = "", t = 1, c = "FSS", b = 0, no = "", isH = false) {
+    const isHeaderBool = String(isH) === "true" || isH === true;
+    const div = document.createElement('div');
+    div.className = "admin-matrix-row" + (isHeaderBool ? " is-header" : "");
+
+    const isChecked = isHeaderBool ? "checked" : "";
+    const isDis = isHeaderBool ? "disabled" : "";
+
+    div.innerHTML = `
+      <div><input type="text" class="adm-no" value="${escAttr(no)}" placeholder="NO" style="padding:10px; width:100%; text-align:center; font-weight:bold;"></div>
+      <div><input type="text" class="adm-name" value="${escAttr(n)}" placeholder="Deskripsi Alat / Ruangan" style="padding:10px;"></div>
+      <div><input type="number" class="adm-tgt" value="${t}" min="0" style="padding:10px;" ${isDis}></div>
+      <div>
+        <select class="adm-cat" style="padding:10px;">
+          <option value="FSS" ${c === "FSS" ? "selected" : ""}>FSS</option>
+          <option value="EWS" ${c === "EWS" ? "selected" : ""}>EWS</option>
+          <option value="APD" ${c === "APD" ? "selected" : ""}>APD</option>
+        </select>
+      </div>
+      <div><input type="number" class="adm-bobot" value="${b}" min="0" step="0.0001" style="padding:10px;" ${isDis}></div>
+      <div style="display:flex; align-items:center; justify-content:center; gap:4px; font-size:10px; font-weight:bold; color:var(--text-gold);">
+        <input type="checkbox" class="adm-ishead" ${isChecked} onchange="toggleHeaderRow(this)" style="width:16px; height:16px;">
+        <label style="margin:0; padding-top:2px;">HEADER?</label>
+      </div>
+      <div><button type="button" class="btn-global" style="background:var(--danger-color); color:#fff; border:none; height:40px; margin-top:2px;" onclick="this.parentElement.parentElement.remove()">🗑️</button></div>
+    `;
+    document.getElementById('adminDeviceRows').appendChild(div);
+  }
+
+  function saveAdminKurvaS() {
+    const loc = document.getElementById('adminSiteSelect').value;
+    if (!loc) return showToast("Pilih lokasi terlebih dahulu!", "error");
+
+    const count = parseInt(document.getElementById("adm_week_count").value) || 24;
+    const targetArr = [];
+    for (let w = 1; w <= count; w++) {
+      const val = parseFloat(document.getElementById(`adm_S_W${w}`).value) || 0;
+      targetArr.push(val);
+    }
+
+    const btn = document.getElementById('btnSaveTarget');
+    const ori = btn.innerHTML;
+    btn.innerHTML = "⏳ MENYIMPAN...";
+    btn.disabled = true;
+
+    google.script.run.withSuccessHandler(res => {
+      btn.innerHTML = ori;
+      btn.disabled = false;
+      if (res.success) {
+        dbCache_Master = res.masterData;
+        showToast("Target Kurva sukses disimpan!", "success");
+      } else {
+        showToast(res.error, "error");
+      }
+    }).saveBaselineCurveData({ lokasi: loc, baseline: targetArr, role: sessionData.role });
+  }
+
+  function saveAdminDevices() {
+    const loc = document.getElementById('adminSiteSelect').value;
+    if (!loc) return showToast("Pilih lokasi terlebih dahulu!", "error");
+
+    const btn = document.getElementById('btnSaveAdmin');
+    const ori = btn.innerHTML;
+    btn.innerHTML = "⏳ MENYIMPAN...";
+    btn.disabled = true;
+
+    const newDevs = [];
+    document.querySelectorAll('.admin-matrix-row').forEach(row => {
+      const n = row.querySelector('.adm-name').value;
+      if (n.trim() !== "") {
+        newDevs.push({
+          no: row.querySelector('.adm-no').value.trim(),
+          name: n.trim(),
+          target: parseFloat(row.querySelector('.adm-tgt').value) || 0,
+          category: row.querySelector('.adm-cat').value,
+          bobot: parseFloat(row.querySelector('.adm-bobot').value) || 0,
+          isHeader: row.querySelector('.adm-ishead').checked
+        });
+      }
+    });
+
+    google.script.run.withSuccessHandler(res => {
+      btn.innerHTML = ori;
+      btn.disabled = false;
+      if (res.success) {
+        dbCache_Master = res.masterData;
+        showToast("Bobot BQ sukses diperbarui!", "success");
+      } else {
+        showToast(res.error, "error");
+      }
+    }).saveAdminDeviceConfig({ lokasi: loc, devices: newDevs, role: sessionData.role });
+  }
+
+  /* =====================================================================
+     EXPORT & IMPORT EXCEL BoQ
+     ===================================================================== */
+  function exportBoqToExcel() {
+    const loc = document.getElementById('adminSiteSelect').value;
+    if (!loc) return showToast("Pilih site terlebih dahulu!", "error");
+    const proj = dbCache_Master[loc];
+    if (!proj || !proj.devices || proj.devices.length === 0) return showToast("Data BoQ kosong!", "error");
+
+    const aoa = [["NO.", "DESKRIPSI PEKERJAAN", "TARGET", "KATEGORI", "BOBOT %"]];
+    proj.devices.forEach(d => {
+      const isH = String(d.isHeader) === "true" || d.isHeader === true;
+      if (isH) {
+        aoa.push([d.no || "", d.name || "", "", "", ""]);
+      } else {
+        aoa.push([d.no || "", d.name || "", d.target || 0, d.category || "", (d.bobot || 0) + "%"]);
+      }
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "BoQ_FSS_TIF");
+    XLSX.writeFile(wb, `BoQ_FSS_TIF_${loc.replace(/\s+/g, '_')}.xlsx`);
+    showToast("BoQ berhasil di-download!", "success");
+  }
+
+  function handleBoqUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const btn = document.getElementById('btnSaveAdmin');
+    const oriText = btn.innerHTML;
+    btn.innerHTML = "⏳ MEMBACA EXCEL...";
+
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      try {
+        const data = new Uint8Array(evt.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
+
+        const importedDevs = [];
+        let currentCat = "FSS";
+
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          if (!row || (row.length < 2 && !row[0] && !row[1])) continue;
+
+          const col0 = String(row[0] || "").trim();
+          const col1 = String(row[1] || "").trim();
+
+          if (col1.toUpperCase().includes("DESKRIPSI PEKERJAAN") || col1.toUpperCase().includes("VOLUME") || col1.toUpperCase().includes("LOKASI")) continue;
+
+          const rowText = row.join(" ").toUpperCase();
+          if (rowText.includes("EARLY WARNING") || rowText.includes("DETECTION & CONTROL") || rowText.includes("EWS")) {
+            currentCat = "EWS"; continue;
+          } else if (rowText.includes("FIRE SUPPRESSION") || rowText.includes("FSS")) {
+            currentCat = "FSS"; continue;
+          } else if (rowText.includes("ALAT PELINDUNG") || rowText.includes("APD") || rowText.includes("PROTECTIVE")) {
+            currentCat = "APD"; continue;
+          }
+
+          const targetDRM1 = parseFloat(row[3]);
+          const targetSP1 = parseFloat(row[2]);
+
+          let bobotRaw = row[row.length - 1];
+          if (row[6] !== undefined && row[6] !== "") bobotRaw = row[6];
+          else if (row[5] !== undefined && row[5] !== "" && String(row[5]).includes("%")) bobotRaw = row[5];
+
+          const isItem = /^\d+$/.test(col0);
+          if (!isItem) {
+            importedDevs.push({ no: col0, name: col1, target: 0, category: currentCat, bobot: 0, isHeader: true });
+          } else {
+            const targetVal = !isNaN(targetDRM1) ? targetDRM1 : (!isNaN(targetSP1) ? targetSP1 : 0);
+            let bobotVal = 0;
+            if (typeof bobotRaw === 'number') bobotVal = bobotRaw;
+            else if (typeof bobotRaw === 'string') bobotVal = parseFloat(bobotRaw.replace(/%/g, '').replace(/,/g, '.').trim()) || 0;
+
+            importedDevs.push({ no: col0, name: col1, target: targetVal, category: currentCat, bobot: bobotVal, isHeader: false });
+          }
+        }
+
+        const totalBobot = importedDevs.reduce((sum, item) => sum + item.bobot, 0);
+        if (totalBobot > 0 && totalBobot <= 2.0) {
+          importedDevs.forEach(item => item.bobot = parseFloat((item.bobot * 100).toFixed(4)));
+        } else {
+          importedDevs.forEach(item => item.bobot = parseFloat(item.bobot.toFixed(4)));
+        }
+
+        if (importedDevs.length > 0) {
+          document.getElementById('adminDeviceRows').innerHTML = "";
+          importedDevs.forEach(d => addAdminDeviceRow(d.name, d.target, d.category, d.bobot, d.no, d.isHeader));
+          showToast(`Berhasil membaca ${importedDevs.length} item dari Excel. Periksa & klik SIMPAN.`, "success");
+        } else {
+          showToast("Tidak ada data item pekerjaan yang valid ditemukan.", "error");
+        }
+      } catch (err) {
+        console.error(err);
+        showToast("Gagal membaca file Excel. Pastikan format kolom sesuai.", "error");
+      } finally {
+        btn.innerHTML = oriText;
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    document.getElementById('fileImportBoq').value = "";
+  }
+</script>
+</body>
+</html>
