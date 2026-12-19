@@ -54,7 +54,7 @@ th{background:#f3f7f9;font-size:13px;color:var(--muted)}
 .gantt-bar.actual{top:16px;height:10px;background:var(--brand)}
 .gantt-today{position:absolute;top:0;bottom:0;width:2px;background:var(--bad)}
 .modal{position:fixed;inset:0;background:rgba(10,25,34,.62);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
-.modal .box{background:#fff;border-radius:14px;max-width:920px;width:100%;max-height:90vh;overflow:auto;padding:18px}
+.modal .box{background:#fff;border-radius:18px;max-width:1180px;width:96vw;max-height:94vh;overflow:auto;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.35);animation:fadeUp .35s ease both}
 .modal img,.modal iframe{max-width:100%;width:100%;border:0}
 .slider-row{display:grid;grid-template-columns:130px 1fr 76px;gap:10px;align-items:center;margin-bottom:10px}
 .flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.spacer{flex:1}
@@ -85,9 +85,9 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:18px}
 #leaflet-map{height:430px;border-radius:12px;z-index:1}
 .pin-div{background:transparent;border:none}
 .pin-dot{width:30px;height:30px;border-radius:50%;color:#fff;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);position:relative}
-.pin-dot:after{content:attr(data-pct);position:absolute;left:32px;top:5px;background:rgba(8,60,70,.88);color:#fff;padding:1px 6px;border-radius:999px;font-size:10px;white-space:nowrap}
-.region-donuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px}
-.region-donut{text-align:center;padding:8px 4px;border-radius:12px;transition:transform .25s ease}
+.pin-dot:after{content:attr(data-pct);position:absolute;left:32px;top:5px;background:rgba(8,60,70,.88);color:#fff;padding:1px 6px;border-radius:999px;font-size:10px;max-width:240px;white-space:normal;line-height:1.35}
+.region-donuts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.region-donut{text-align:center;padding:10px 2px;border-radius:12px;transition:transform .25s ease,background .25s ease,box-shadow .25s ease}
 .region-donut:hover{transform:translateY(-3px)}
 
 body.fs-mode nav.tabs,body.fs-mode footer{display:none}
@@ -103,7 +103,7 @@ body.fs-mode #leaflet-map{height:56vh}
 .region-donut:hover{background:#f3fbfc;box-shadow:0 10px 24px rgba(16,42,54,.12)}
 .seg{transition:transform .3s ease,opacity .3s ease,filter .3s ease;transform-origin:80px 80px;cursor:pointer}
 .seg:hover{transform:scale(1.07);filter:brightness(1.15) drop-shadow(0 6px 10px rgba(0,0,0,.3))}
-#chart-tip{position:fixed;pointer-events:none;background:rgba(8,60,70,.94);color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;box-shadow:0 10px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .15s ease;z-index:90;white-space:nowrap}
+#chart-tip{position:fixed;pointer-events:none;background:rgba(8,60,70,.94);color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;box-shadow:0 10px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .15s ease;z-index:90;max-width:240px;white-space:normal;line-height:1.35}
 .legend-item{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;transition:background .2s ease,transform .2s ease;cursor:pointer}
 .legend-item:hover{background:#eef7f9;transform:translateX(4px)}
 
@@ -256,11 +256,11 @@ function renderShell(content){
   $('root').innerHTML=h;
   var tip=document.getElementById('chart-tip');
   document.querySelectorAll('[data-tip]').forEach(function(el){
-    el.addEventListener('mouseenter',function(ev){if(!tip)return;tip.textContent=el.getAttribute('data-tip');tip.style.left=(ev.clientX+16)+'px';tip.style.top=(ev.clientY+16)+'px';tip.style.opacity='1';});
+    el.addEventListener('mouseenter',function(ev){if(!tip)return;tip.textContent=el.getAttribute('data-tip');tip.style.left=Math.min(ev.clientX+16,window.innerWidth-256)+'px';tip.style.top=Math.min(ev.clientY+16,window.innerHeight-90)+'px';tip.style.opacity='1';});
     el.addEventListener('mousemove',function(ev){
       if(!tip)return;
       tip.textContent=el.getAttribute('data-tip');
-      tip.style.left=(ev.clientX+16)+'px';tip.style.top=(ev.clientY+16)+'px';tip.style.opacity='1';
+      tip.style.left=Math.min(ev.clientX+16,window.innerWidth-256)+'px';tip.style.top=Math.min(ev.clientY+16,window.innerHeight-90)+'px';tip.style.opacity='1';
     });
     el.addEventListener('mouseleave',function(){if(tip)tip.style.opacity='0';});
   });
@@ -461,7 +461,7 @@ function renderDashboard(){
     var Co=2*Math.PI*44, Ci=2*Math.PI*32;
     var offO=Co*(1-Math.min(100,planNow)/100), offI=Ci*(1-Math.min(100,r.progress)/100);
     var dev=Math.round((r.progress-planNow)*100)/100;
-    h+='<div class="region-donut"><svg class="donut-svg" data-tip="'+esc(r.region)+' · Plan '+fmtPct(planNow)+' · Aktual '+fmtPct(r.progress)+' · Deviasi '+(dev>=0?'+':'')+fmtPct(dev)+'" width="118" height="118" viewBox="0 0 118 118">'+
+    h+='<div class="region-donut"><svg class="donut-svg" data-tip="'+esc(r.region)+' · Plan '+fmtPct(planNow)+' · Aktual '+fmtPct(r.progress)+' · Deviasi '+(dev>=0?'+':'')+fmtPct(dev)+'" width="104" height="104" viewBox="0 0 118 118">'+
       '<circle cx="59" cy="59" r="44" fill="none" stroke="#e5edf1" stroke-width="10"/>'+
       '<circle class="ring" cx="59" cy="59" r="44" fill="none" stroke="#2563eb" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+Co.toFixed(1)+'" stroke-dashoffset="'+offO.toFixed(1)+'" transform="rotate(-90 59 59)">'+
       '<animate attributeName="stroke-dashoffset" from="'+Co.toFixed(1)+'" to="'+offO.toFixed(1)+'" dur="1.3s" fill="freeze"/></circle>'+
@@ -516,16 +516,26 @@ function renderDashboard(){
     '<div id="leaflet-map"></div><div id="map-fallback" style="display:none">'+mapSvg(d.sites)+'</div></div>';
   var layoutDocs=d.mediaDocs.filter(function(x){return x.category==='F';});
   var fotoDocs=d.mediaDocs.filter(function(x){return x.category==='G';});
-  h+='<div class="card"><h2>Layout ABD</h2><p class="muted">As Built Drawing per site (kategori F).</p>';
+  h+='<div class="card"><div class="flex"><div><h2 style="margin:0">Layout</h2>'+
+    '<p class="muted" style="margin:2px 0 0">As Built Drawing (ABD) per site</p></div><span class="spacer"></span>'+
+    '<select id="layout-site" style="max-width:170px" onchange="App.filterLayout(this.value)"><option value="">Semua site</option>'+
+    d.sites.map(function(x){return '<option>'+esc(x.name)+'</option>';}).join('')+'</select></div>';
   if(layoutDocs.length){
     layoutDocs.forEach(function(doc){
-      h+='<div style="border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center;margin-bottom:10px">'+
-        '<div style="font-size:34px">📄</div><strong>'+esc(doc.name)+'</strong>'+
+      h+='<div class="layout-item" data-site="'+esc(doc.site_name)+'" style="border:1px solid var(--line);background:#f8fafc;border-radius:16px;padding:28px 16px;text-align:center;margin-top:14px">'+
+        '<div style="font-size:44px;line-height:1">📕</div><div style="font-weight:800;color:#b91c1c;margin-top:2px">PDF</div>'+
+        '<div style="margin-top:12px"><strong>'+esc(doc.name)+'</strong></div>'+
         '<div class="muted">'+esc(doc.site_name)+' · '+fmtDate(doc.created_at)+'</div>'+
-        '<div class="flex" style="justify-content:center;margin-top:10px"><button class="btn secondary small" onclick="App.previewDoc('+doc.id+')">Muat pratinjau</button>'+
-        (doc.drive_url?'<a class="btn small" target="_blank" rel="noopener" href="'+esc(doc.drive_url)+'">Lihat layout</a>':'')+'</div></div>';
+        '<div class="flex" style="justify-content:center;margin-top:16px">'+
+        '<button class="btn secondary" onclick="App.previewDoc('+doc.id+')">👁 Muat pratinjau</button>'+
+        '<button class="btn" onclick="App.previewDoc('+doc.id+')">⛶ Lihat layout</button></div></div>'+
+        '<div class="layout-item flex" data-site="'+esc(doc.site_name)+'" style="padding:12px 2px;border-bottom:1px solid var(--line)">'+
+        '<div><strong>'+esc(doc.name)+'</strong><div class="muted">'+fmtDate(doc.created_at)+'</div></div><span class="spacer"></span>'+
+        '<button class="btn small" onclick="App.previewDoc('+doc.id+')">⛶ Lihat layout</button></div>';
     });
-  } else h+='<p class="muted">Belum ada Layout ABD. Unggah lewat menu Dokumen kategori F — Layout ABD.</p>';
+  } else h+='<div style="border:1px solid var(--line);background:#f8fafc;border-radius:16px;padding:28px 16px;text-align:center;margin-top:14px">'+
+    '<div style="font-size:44px;line-height:1">📕</div><div style="font-weight:800;color:#b91c1c">PDF</div>'+
+    '<p class="muted">Belum ada Layout ABD. Unggah lewat menu Dokumen kategori F — Layout ABD, nanti tampil di sini dan bisa dibuka membesar.</p></div>';
   h+='<h3>Dokumentasi pekerjaan</h3><p class="muted">Foto instalasi per site (kategori G).</p>';
   if(fotoDocs.length){
     fotoDocs.forEach(function(doc){
@@ -1197,6 +1207,11 @@ var App={
     }
     if(p)p.catch(showError);
   },
+  filterLayout:function(site){
+    document.querySelectorAll('.layout-item').forEach(function(el){
+      el.style.display=(!site||el.getAttribute('data-site')===site)?'':'none';
+    });
+  },
   mapZoomAll:function(){if(state._leafletMap&&state._mapBounds)state._leafletMap.flyToBounds(state._mapBounds,{padding:[36,36],duration:1.2});},
   mapZoomSite:function(name){if(state._leafletMap&&state._mapMarkers&&state._mapMarkers[name])state._leafletMap.flyTo(state._mapMarkers[name],13,{duration:1.4});},
   fullscreen:function(){
@@ -1268,13 +1283,17 @@ var App={
       var box=$('modal-box');
       var dataUrl='data:'+(r.mime||'application/octet-stream')+';base64,'+r.base64;
       var inner;
-      if((r.mime||'').indexOf('image/')===0)inner='<img src="'+dataUrl+'" alt="'+esc(r.name)+'">';
+      if((r.mime||'').indexOf('image/')===0)inner='<div style="background:#eef2f5;border-radius:14px;padding:14px;margin-top:14px;text-align:center"><img src="'+dataUrl+'" alt="'+esc(r.name)+'" style="max-height:72vh;width:auto;max-width:100%"></div>';
       else if(r.mime==='application/pdf'||r.mime==='text/html'||(r.mime||'').indexOf('text/')===0)
-        inner='<iframe src="'+dataUrl+'" style="height:65vh" title="Pratinjau"></iframe>';
+        inner='<div style="background:#eef2f5;border-radius:14px;padding:14px;margin-top:14px"><iframe src="'+dataUrl+'" style="height:72vh;border-radius:8px;background:#fff" title="Pratinjau"></iframe></div>';
       else inner='<p class="muted">Pratinjau tidak tersedia untuk jenis berkas ini ('+esc(r.mime||'-')+'). Gunakan tombol Unduh.</p>';
-      box.innerHTML='<div class="flex"><h2 style="margin:0">'+esc(r.name)+'</h2><span class="spacer"></span>'+
-        '<button class="btn secondary small" onclick="App.downloadDoc('+id+')">Unduh</button>'+
-        '<button class="btn secondary small" onclick="App.closeModal()">Tutup</button></div>'+inner;
+      box.innerHTML='<div class="flex"><h2 style="margin:0">Layout '+esc(r.name)+'</h2><span class="spacer"></span>'+
+        '<button class="btn secondary small" onclick="App.closeModal()">✕</button></div>'+
+        '<div class="flex" style="margin-top:10px"><strong>'+esc(r.name)+'</strong><span class="spacer"></span>'+
+        '<span class="muted">Pratinjau berkas</span></div>'+inner+
+        '<div class="flex" style="margin-top:16px;justify-content:flex-end">'+
+        '<button class="btn secondary" onclick="App.downloadDoc('+id+')">⬇ Unduh</button>'+
+        '<button class="btn" onclick="App.closeModal()">Tutup</button></div>';
       $('modal').style.display='flex';
     }).catch(function(e){toast(e.message);});
   },
