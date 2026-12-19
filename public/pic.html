@@ -710,7 +710,7 @@ function done(p){p.then(function(r){if(ok)ok(r);}).catch(function(e){if(fail)fai
 o.loginSistem=function(u,pin){done(_api('login',{username:u,password:pin}).then(function(r){return r.user?{success:true,user:r.user.username,role:r.user.role==='Admin'?'Super Admin':r.user.role,lokasiAkses:'ALL'}:{success:false,error:r.error||'Login gagal'};}));};
 o.getInitialAppData=function(){done(Promise.all([_api('sites'),_api('dailyReports'),_api('boqAll')]).then(function(r){var master={};var byId={};(r[0].sites||[]).forEach(function(s){byId[s.id]=s.name;master[s.name]={po:s.po_name||'PO-FSS-TIS 2026',sow:s.sow||'Instalasi Fire Suppression System (FSS) TIS',telegramChatId:s.telegram_chat_id||'',targetKurvaS:[],devices:[]};});((r[2]&&r[2].items)||[]).forEach(function(d){var nm=byId[d.site_id];if(nm&&master[nm])master[nm].devices.push({no:d.number,name:d.name,target:Number(d.target)||0,category:d.category,bobot:Number(d.weight)||0,isHeader:!!d.is_header});});
 var hist=(r[1].reports||[]).map(function(d){return{rowIdx:d.id,tanggal:String(d.report_date).slice(0,10),mingguKe:d.week_no||1,hariKe:d.day_no||1,lokasiProject:d.site_name,picIncharge:d.pic_name,jumlahTim:d.manpower,progress:(d.progress_total||0)+'%',aktivitas:d.activity,rencanaBesok:d.tomorrow_plan,kendala:d.obstacle,solusi:d.solution,stagesDataJson:d.matrix||{}};});
-return{success:true,masterData:master,history:hist,usersList:[]};}));};
+return _api('users',{}).then(function(u){var list=(u.users||[]).map(function(x){return{username:x.username,pin:'••••••••',role:x.role==='Admin'?'Super Admin':(x.role==='Lapangan'?'PIC Lapangan':x.role),lokasiAkses:'ALL'};});return{success:true,masterData:master,history:hist,usersList:list};}).catch(function(){return{success:true,masterData:master,history:hist,usersList:[]};});}));};
 o.submitDailyReport=function(pl){done(_api('sites').then(function(r){var site=(r.sites||[]).filter(function(x){return x.name===pl.lokasiProject;})[0];if(!site)throw new Error('Site tidak ditemukan');
 return _api('dailyReportCreate',{site_id:site.id,report_date:pl.tanggal,week_no:pl.mingguKe,day_no:pl.hariKe,pic_name:pl.picIncharge,manpower:pl.jumlahTim,activity:pl.aktivitas,tomorrow_plan:pl.rencanaBesok,obstacle:pl.kendala,solution:pl.solusi,progress_total:parseFloat(pl.progress)||0,matrix:pl.stagesDataJson});}).then(function(r){return{success:!!r.ok,history:[],reportText:''};}));};
 o.simpanAkunUser=function(pl){var role=pl.role==='Super Admin'?'Admin':(pl.role==='PIC Lapangan'?'Lapangan':'Viewer');done(_api('userSave',{username:pl.username,name:pl.username,password:pl.pin,role:role}).then(function(r){return{success:!!(r.id||r.ok),error:r.error||''};}));};
@@ -955,7 +955,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     <div class="brand-pill">🔥 PROJECT FSS TIS • MONITORING SYSTEM</div>
     <h2 class="header-title">PROJECT FSS TIS (FIRE SUPPRESSION SYSTEM)</h2>
     <div class="header-subtitle">LAPORAN PROGRES HARIAN, KURVA-S &amp; BoQ TRACKER</div>
-    <div style="overflow:hidden;white-space:nowrap;background:#14090b;border:1px solid rgba(225,29,72,.45);border-radius:10px;margin:10px 0 2px;padding:9px 0"><div style="display:inline-block;padding-left:100%;animation:marquee 28s linear infinite;font:700 14px Inter,system-ui;color:#fbbf24">🕌 Waktu Shalat Jakarta: Subuh 04.13 · Dzuhur 11.54 · Ashar 15.20 · Maghrib 18.08 · Isya 19.23 WIB &nbsp;•&nbsp; "Sesungguhnya shalat itu adalah kewajiban yang ditentukan waktunya atas orang-orang yang beriman." (QS. An-Nisa: 103) &nbsp;•&nbsp; "Dirikanlah shalat untuk mengingat-Ku." (QS. Thaha: 14) &nbsp;•&nbsp; Saat azan berkumandang, tinggalkan pekerjaan sejenak dan tunaikan shalat tepat waktu.</div></div><style>@keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-100%)}}</style>
+    <div id="prayerMarquee" style="overflow:hidden;white-space:nowrap;background:#14090b;border:1px solid rgba(225,29,72,.45);border-radius:10px;margin:10px 0 2px;padding:9px 0"><div style="display:inline-block;padding-left:100%;animation:marquee 28s linear infinite;font:700 14px Inter,system-ui;color:#fbbf24" id="prayerMarqueeText">🕌 Waktu Shalat Jakarta: Subuh 04.13 · Dzuhur 11.54 · Ashar 15.20 · Maghrib 18.08 · Isya 19.23 WIB &nbsp;•&nbsp; "Sesungguhnya shalat itu adalah kewajiban yang ditentukan waktunya atas orang-orang yang beriman." (QS. An-Nisa: 103) &nbsp;•&nbsp; "Dirikanlah shalat untuk mengingat-Ku." (QS. Thaha: 14) &nbsp;•&nbsp; Saat azan berkumandang, tinggalkan pekerjaan sejenak dan tunaikan shalat tepat waktu.</div></div><style>@keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-100%)}}</style>
     <div class="header-sub-row">
       <div class="live-clock-badge">
         ⏰ <span id="txtLiveClock">00:00:00 WIB</span>
@@ -1009,7 +1009,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
       <div class="grid-3-project">
         <div>
           <label for="lokasiProject">LOKASI SITE PROYEK:</label>
-          <select id="lokasiProject" onchange="renderDynamicFormStages()" required></select>
+          <select id="lokasiProject" onchange="renderDynamicFormStages();updatePrayerMarquee()" required></select>
         </div>
         <div>
           <label for="namaPo">NAMA PROJECT SESUAI PO:</label>
@@ -1348,6 +1348,76 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     }
   }
 
+
+  /* =====================================================================
+     WAKTU SHALAT PER KOTA SITE (teks berjalan ala masjid)
+     Metode Kemenag RI: Subuh 20 derajat, Isya 18 derajat, Ashar Syafi'i,
+     ihtiyath +2 menit, dibulatkan ke atas. Koordinat = kota site Tahap 1.
+     ===================================================================== */
+  const PRAYER_SITES = {
+    'STO KOTA':['Jakarta',-6.14,106.81,7,'WIB'],'STO KEBAYORAN':['Jakarta',-6.24,106.80,7,'WIB'],
+    'STO JATINEGARA':['Jakarta',-6.22,106.87,7,'WIB'],'STO MANGGA BESAR':['Jakarta',-6.15,106.83,7,'WIB'],
+    'STO CEMPAKA PUTIH':['Jakarta',-6.17,106.87,7,'WIB'],'STO CIREBON':['Cirebon',-6.71,108.56,7,'WIB'],
+    'STO CICADAS':['Bandung',-6.90,107.65,7,'WIB'],'STO CIKUPA':['Tangerang',-6.24,106.52,7,'WIB'],
+    'STO LEMBONG':['Bandung',-6.92,107.61,7,'WIB'],'STO KUDUS':['Kudus',-6.80,110.84,7,'WIB'],
+    'STO PURWOKERTO':['Purwokerto',-7.42,109.24,7,'WIB'],'STO YOGYAKARTA KOTABARU':['Yogyakarta',-7.78,110.37,7,'WIB'],
+    'STO SOLO GLADAK':['Solo',-7.57,110.83,7,'WIB'],'STO PASURUAN':['Pasuruan',-7.65,112.91,7,'WIB'],
+    'STO JEMBER COKRO':['Jember',-8.17,113.70,7,'WIB'],'STO GOMBEL':['Semarang',-7.05,110.42,7,'WIB'],
+    'STO BIMA':['Bima',-8.46,118.72,8,'WITA'],'STO BUKIT TINGGI':['Bukittinggi',-0.30,100.37,7,'WIB'],
+    'STO PADANG CENTRUM':['Padang',-0.95,100.35,7,'WIB'],'STO MEDAN CENTRUM':['Medan',3.59,98.67,7,'WIB'],
+    'STO PALEMBANG CENTRUM':['Palembang',-2.98,104.76,7,'WIB'],'STO BANJARMASIN CENTRUM':['Banjarmasin',-3.32,114.59,8,'WITA'],
+    'STO SEI KAKAP':['Pontianak',-0.08,109.15,7,'WIB'],'STO BALIKPAPAN CENTRUM':['Balikpapan',-1.24,116.85,8,'WITA'],
+    'STO MANADO B':['Manado',1.47,124.84,8,'WITA'],'STO PANIKI':['Manado',1.52,124.91,8,'WITA'],
+    'STO PALU 1':['Palu',-0.90,119.87,8,'WITA'],'STO MAUMERE':['Maumere',-8.62,122.21,8,'WITA'],
+    'STO SAMARINDA':['Samarinda',-0.50,117.15,8,'WITA']
+  };
+  function _pFix(a){return a-360*Math.floor(a/360);}
+  function _pSin(d){return Math.sin(d*Math.PI/180);}
+  function _pCos(d){return Math.cos(d*Math.PI/180);}
+  function prayerTimesFor(siteName, nowUtcMs){
+    const info = PRAYER_SITES[siteName] || PRAYER_SITES['STO KOTA'];
+    const city=info[0], lat=info[1], lng=info[2], tz=info[3], tzLabel=info[4];
+    const local = new Date(nowUtcMs + tz*3600000);
+    let y=local.getUTCFullYear(), m=local.getUTCMonth()+1, d=local.getUTCDate();
+    let yy=y, mm=m; if(mm<=2){yy-=1; mm+=12;}
+    const A=Math.floor(yy/100), B=2-A+Math.floor(A/4);
+    const jd=Math.floor(365.25*(yy+4716))+Math.floor(30.6001*(mm+1))+d+B-1524.5 - lng/(15*24);
+    const D=jd-2451545.0;
+    const g=_pFix(357.529+0.98560028*D), q=_pFix(280.459+0.98564736*D);
+    const L=_pFix(q+1.915*_pSin(g)+0.020*_pSin(2*g)), e=23.439-0.00000036*D;
+    let RA=_pFix(Math.atan2(_pCos(e)*_pSin(L),_pCos(L))*180/Math.PI)/15;
+    const decl=Math.asin(_pSin(e)*_pSin(L))*180/Math.PI;
+    let eqt=q/15-RA; if(eqt>12)eqt-=24; if(eqt<-12)eqt+=24;
+    const noon=12-eqt;
+    const hourAngle=function(angle){
+      const c=(-_pSin(angle)-_pSin(lat)*_pSin(decl))/(_pCos(lat)*_pCos(decl));
+      return Math.acos(Math.max(-1,Math.min(1,c)))*180/Math.PI/15;
+    };
+    const asrAlt=Math.atan(1/(1+Math.tan(Math.abs(lat-decl)*Math.PI/180)))*180/Math.PI;
+    const raw=[noon-hourAngle(20), noon, noon+hourAngle(-asrAlt), noon+hourAngle(0.833), noon+hourAngle(18)];
+    const adj=tz-lng/15, names=['Subuh','Dzuhur','Ashar','Maghrib','Isya'];
+    const times=raw.map(function(t,i){
+      const mins=Math.ceil((t+adj)*60)+2; /* ihtiyath 2 menit */
+      return {name:names[i], mins:mins, text:String(Math.floor(mins/60)%24).padStart(2,'0')+'.'+String(mins%60).padStart(2,'0')};
+    });
+    const nowMins=local.getUTCHours()*60+local.getUTCMinutes();
+    return {city:city, tzLabel:tzLabel, times:times, nowMins:nowMins};
+  }
+  function updatePrayerMarquee(){
+    const el=document.getElementById('prayerMarqueeText');
+    if(!el) return;
+    const sel=document.getElementById('lokasiProject');
+    const siteName=(sel && sel.value) ? sel.value : 'STO KOTA';
+    const r=prayerTimesFor(siteName, Date.now());
+    const justEntered=r.times.filter(function(t){return r.nowMins>=t.mins && r.nowMins<t.mins+10;})[0];
+    if(justEntered){
+      el.textContent='🕌 Telah masuk waktu shalat '+justEntered.name+' untuk wilayah '+r.city+', pukul '+justEntered.text+' '+r.tzLabel+'. Mari tunaikan shalat tepat waktu. • "Sesungguhnya shalat itu adalah kewajiban yang ditentukan waktunya atas orang-orang yang beriman." (QS. An-Nisa: 103) • "Dirikanlah shalat untuk mengingat-Ku." (QS. Thaha: 14)';
+    } else {
+      el.textContent='🕌 Waktu Shalat '+r.city+': '+r.times.map(function(t){return t.name+' '+t.text;}).join(' · ')+' '+r.tzLabel+' • "Sesungguhnya shalat itu adalah kewajiban yang ditentukan waktunya atas orang-orang yang beriman." (QS. An-Nisa: 103) • "Dirikanlah shalat untuk mengingat-Ku." (QS. Thaha: 14) • Saat azan berkumandang, tinggalkan pekerjaan sejenak dan tunaikan shalat tepat waktu. (Jadwal perkiraan metode Kemenag RI, ikuti jadwal masjid setempat.)';
+    }
+  }
+  setInterval(updatePrayerMarquee, 30000);
+
   /* =====================================================================
      INISIALISASI SAAT HALAMAN DIMUAT
      ===================================================================== */
@@ -1361,6 +1431,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     };
     updateClock();
     setInterval(updateClock, 1000);
+    updatePrayerMarquee();
 
     // Key penyimpanan khusus Project FSS TIS agar tidak bentrok dengan EWS & FSS
     const savedTheme = localStorage.getItem('fss_tif_theme') || 'dark';
@@ -1509,6 +1580,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
         if (selForm.options.length >= 2 && !selForm.value) {
           selForm.selectedIndex = 1;
           renderDynamicFormStages();
+          updatePrayerMarquee();
         }
       }
     }).getInitialAppData(sessionData.role, sessionData.lokasiAkses);
