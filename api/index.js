@@ -444,7 +444,7 @@ actions.setupAdmin = async (ctx) => {
   const name = cleanStr(ctx.body.name, 100);
   if (!/^[a-z0-9._-]{3,50}$/.test(username)) throw new ApiError(400, 'Username 3–50 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
   if (!name) throw new ApiError(400, 'Nama wajib diisi.');
-  const err = validatePassword(ctx.body.password, username);
+  if(!ctx.body.password){const ex=await q('SELECT id FROM users WHERE username=$1',[username]);if(ex.rows.length){await q('UPDATE users SET name=$2,role=$3,active=$4,updated_at=now() WHERE id=$1',[ex.rows[0].id,name,role,active]);return{id:ex.rows[0].id};}} const err = validatePassword(ctx.body.password, username);
   if (err) throw new ApiError(400, err);
   const { salt, hash } = hashPassword(ctx.body.password);
   const r = await q(`INSERT INTO users (username, name, password_hash, salt, role)
@@ -797,7 +797,7 @@ actions.userSave = async (ctx) => {
   }
   const username = cleanStr(ctx.body.username, 50).toLowerCase();
   if (!/^[a-z0-9._-]{3,50}$/.test(username)) throw new ApiError(400, 'Username 3–50 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
-  const err = validatePassword(ctx.body.password, username);
+  if(!ctx.body.password){const ex=await q('SELECT id FROM users WHERE username=$1',[username]);if(ex.rows.length){await q('UPDATE users SET name=$2,role=$3,active=$4,updated_at=now() WHERE id=$1',[ex.rows[0].id,name,role,active]);return{id:ex.rows[0].id};}} const err = validatePassword(ctx.body.password, username);
   if (err) throw new ApiError(400, err);
   const { salt, hash } = hashPassword(ctx.body.password);
   try {
