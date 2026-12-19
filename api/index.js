@@ -426,9 +426,11 @@ const actions = {};
 
 actions.bootstrap = async (ctx) => {
   const c = await q('SELECT COUNT(*)::int AS n FROM users');
+  let bootUser = ctx.auth && ctx.auth.kind === 'user' ? { ...ctx.auth.user } : null;
+  if (bootUser) { bootUser.siteName = 'ALL'; const sr = await q('SELECT s.name FROM users u LEFT JOIN sites s ON s.id=u.site_id WHERE u.id=$1', [bootUser.id]); if (sr.rows.length && sr.rows[0].name) bootUser.siteName = sr.rows[0].name; }
   return {
     needsSetup: c.rows[0].n === 0,
-    user: ctx.auth && ctx.auth.kind === 'user' ? ctx.auth.user : null,
+    user: bootUser,
     presentation: Boolean(ctx.auth && ctx.auth.kind === 'presentation'),
     driveConfigured: driveConfigured(),
     categories: CATEGORIES, roles: ROLES,
@@ -785,12 +787,12 @@ actions.userSave = async (ctx) => {
       const err = validatePassword(ctx.body.password, target.rows[0].username);
       if (err) throw new ApiError(400, err);
       const { salt, hash } = hashPassword(ctx.body.password);
-      await q(`UPDATE users SET name=$2,role=$3,active=$4,password_hash=$5,salt=$6,
+      await q(`UPDATE users SET name=$2,role=$3,active=$4,password_hash=$5,salt=$6,site_id=$7,
         failed_attempts=0,locked_until=NULL,updated_at=now() WHERE id=$1`,
-        [id, name, role, active, hash, salt]);
+        [id, name, role, active, hash, salt, siteId]);
       await q('DELETE FROM sessions WHERE user_id=$1', [id]);
     } else {
-      await q('UPDATE users SET name=$2,role=$3,active=$4,updated_at=now() WHERE id=$1', [id, name, role, active]);
+      await q('UPDATE users SET name=$2,role=$3,active=$4,site_id=$5,updated_at=now() WHERE id=$1', [id, name, role, active, siteId]);
     }
     return { id };
   }
