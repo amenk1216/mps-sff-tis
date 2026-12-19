@@ -106,6 +106,12 @@ body.fs-mode #leaflet-map{height:56vh}
 #chart-tip{position:fixed;pointer-events:none;background:rgba(8,60,70,.94);color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;box-shadow:0 10px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .15s ease;z-index:90;white-space:nowrap}
 .legend-item{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;transition:background .2s ease,transform .2s ease;cursor:pointer}
 .legend-item:hover{background:#eef7f9;transform:translateX(4px)}
+
+.grid.main{grid-template-columns:2fr 1fr;align-items:start}
+@media(max-width:900px){.grid.main{grid-template-columns:1fr}}
+.curve-pt{transition:r .25s ease;cursor:pointer}
+.curve-pt:hover{r:8}
+.curve-label{pointer-events:none}
 @media(max-width:640px){.gantt-row{grid-template-columns:1fr}.slider-row{grid-template-columns:96px 1fr 64px}
 header.top h1{font-size:16px}main{padding:10px}.card{padding:12px}}
 </style>
@@ -313,9 +319,8 @@ function sCurveSvg(targets, snapshots){
       '<animate attributeName="stroke-dashoffset" from="40" to="0" dur="1.2s" fill="freeze"/></path>';
     seg.forEach(function(p){
       var px=X(new Date(p.d).getTime()), py=Y(p[key]);
-      s+='<circle cx="'+px+'" cy="'+py+'" r="4.5" fill="#fff" stroke="'+color+'" stroke-width="2.5"><title>'+
-        esc(p.label)+' · '+fmtDate(p.d)+' · '+fmtPct(p[key])+'</title></circle>'+
-        '<text x="'+px+'" y="'+(py+(key==='act'?-10:16))+'" font-size="10" font-weight="700" fill="'+color+'" text-anchor="middle">'+Math.round(p[key])+'%</text>';
+      s+='<circle class="curve-pt" data-tip="'+esc(p.label)+' · '+(key==='act'?'Aktual aktivitas':'Plan aktivitas')+': '+fmtPct(p[key])+' · '+fmtDate(p.d)+'" cx="'+px+'" cy="'+py+'" r="4.5" fill="#fff" stroke="'+color+'" stroke-width="2.5"/>'+
+        '<text class="curve-label" x="'+px+'" y="'+(py+(key==='act'?-10:16))+'" font-size="10" font-weight="700" fill="'+color+'" text-anchor="middle">'+Math.round(p[key])+'%</text>';
     });
     return s;
   }
@@ -370,11 +375,13 @@ function initLeafletMap(sites){
         if(lat==null||lng==null)return;
         var col=s.weighted>=75?'#16a34a':s.weighted>=50?'#0e7490':s.weighted>=25?'#d97706':'#dc2626';
         var icon=L.divIcon({className:'pin-div',html:'<div class="pin-dot" data-pct="'+Math.round(s.weighted)+'%" style="background:'+col+'">'+s.sort+'</div>',iconSize:[30,30],iconAnchor:[15,15]});
-        L.marker([lat,lng],{icon:icon}).addTo(map)
+        L.marker([lat,lng],{icon:icon}).addTo(map).on('click',function(){map.flyTo([lat,lng],13,{duration:1.2});})
           .bindPopup('<strong>'+s.sort+'. '+esc(s.name)+'</strong><br>'+esc(s.region)+' · TREG '+esc(s.treg)+
             '<br>Progres <strong>'+fmtPct(s.weighted)+'</strong><br>'+esc(s.team_name||'Tim belum ditentukan'));
         bounds.push([lat,lng]);
+        state._mapMarkers=state._mapMarkers||{};state._mapMarkers[s.name]=[lat,lng];
       });
+      state._mapBounds=bounds;
       if(bounds.length)map.fitBounds(bounds,{padding:[36,36]});
       setTimeout(function(){map.invalidateSize();},250);
     }catch(e){fallback();}
@@ -440,20 +447,31 @@ function renderDashboard(){
     '<div class="card kpi c3"><div class="lbl">Site terlambat</div><div class="num count" data-count="'+siteTerlambat+'" style="color:'+(siteTerlambat?'#b91c1c':'#15803d')+'">0</div>'+
       '<div class="muted">deviasi di bawah -5% dari rencana minggu ini</div></div></div>';
 
-  h+='<div class="grid two"><div class="card"><h2>Kurva S — target vs aktual</h2>'+sCurveSvg(d.targets,d.snapshots)+'</div>';
+  h+='<div class="grid main"><div class="card"><h2>Kurva S — target vs aktual</h2><p class="muted">Plan dan aktual kumulatif per minggu. Arahkan kursor ke titik kurva untuk info.</p>'+sCurveSvg(d.targets,d.snapshots)+'</div>';
   h+='<div class="card"><h2>Progres per region</h2>';
   if(!d.regionProgress.length)h+='<p class="muted">Tidak ada site pada filter ini.</p>';
-  var regionColors=['#0e7490','#16a34a','#d97706','#7c3aed','#db2777','#0284c7','#65a30d','#dc2626'];
+  var planNow=d.snapshots.length?d.snapshots[d.snapshots.length-1].planned_percent:0;
+  h+='<p class="muted">Angka tengah = aktual. Cincin luar biru = plan, cincin dalam oranye = aktual.</p>'+
+    '<div class="flex" style="margin-bottom:8px"><span class="badge" style="background:#dbeafe;color:#1d4ed8">■ Plan aktivitas</span>'+
+    '<span class="badge amber">■ Aktual aktivitas</span><span class="badge grey">■ Deviasi</span></div>';
   h+='<div class="region-donuts">';
-  d.regionProgress.forEach(function(r,ri){
-    var col=regionColors[ri%regionColors.length], C=2*Math.PI*40, off=C*(1-Math.min(100,r.progress)/100);
-    h+='<div class="region-donut"><svg class="donut-svg" data-tip="'+esc(r.region)+' · '+r.count+' site · aktual '+fmtPct(r.progress)+'" width="104" height="104" viewBox="0 0 104 104">'+
-      '<circle cx="52" cy="52" r="40" fill="none" stroke="#e5edf1" stroke-width="11"/>'+
-      '<circle class="ring" cx="52" cy="52" r="40" fill="none" stroke="'+col+'" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" transform="rotate(-90 52 52)">'+
-      '<animate attributeName="stroke-dashoffset" from="'+C.toFixed(1)+'" to="'+off.toFixed(1)+'" dur="1.3s" fill="freeze"/></circle>'+
-      '<text x="52" y="50" text-anchor="middle" font-size="17" font-weight="800" fill="'+col+'">'+fmtPct(r.progress)+'</text>'+
-      '<text x="52" y="66" text-anchor="middle" font-size="9" fill="#5d6d7a">aktual</text></svg>'+
-      '<div><strong>'+esc(r.region)+'</strong></div><div class="muted">'+r.count+' site</div></div>';
+  d.regionProgress.forEach(function(r){
+    var Co=2*Math.PI*44, Ci=2*Math.PI*32;
+    var offO=Co*(1-Math.min(100,planNow)/100), offI=Ci*(1-Math.min(100,r.progress)/100);
+    var dev=Math.round((r.progress-planNow)*100)/100;
+    h+='<div class="region-donut"><svg class="donut-svg" data-tip="'+esc(r.region)+' · Plan '+fmtPct(planNow)+' · Aktual '+fmtPct(r.progress)+' · Deviasi '+(dev>=0?'+':'')+fmtPct(dev)+'" width="118" height="118" viewBox="0 0 118 118">'+
+      '<circle cx="59" cy="59" r="44" fill="none" stroke="#e5edf1" stroke-width="10"/>'+
+      '<circle class="ring" cx="59" cy="59" r="44" fill="none" stroke="#2563eb" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+Co.toFixed(1)+'" stroke-dashoffset="'+offO.toFixed(1)+'" transform="rotate(-90 59 59)">'+
+      '<animate attributeName="stroke-dashoffset" from="'+Co.toFixed(1)+'" to="'+offO.toFixed(1)+'" dur="1.3s" fill="freeze"/></circle>'+
+      '<circle cx="59" cy="59" r="32" fill="none" stroke="#fde68a" stroke-width="10"/>'+
+      '<circle class="ring" cx="59" cy="59" r="32" fill="none" stroke="#ea580c" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+Ci.toFixed(1)+'" stroke-dashoffset="'+offI.toFixed(1)+'" transform="rotate(-90 59 59)">'+
+      '<animate attributeName="stroke-dashoffset" from="'+Ci.toFixed(1)+'" to="'+offI.toFixed(1)+'" dur="1.3s" fill="freeze"/></circle>'+
+      '<text x="59" y="58" text-anchor="middle" font-size="16" font-weight="800" fill="#c2410c">'+fmtPct(r.progress)+'</text>'+
+      '<text x="59" y="73" text-anchor="middle" font-size="9" fill="#5d6d7a">aktual</text></svg>'+
+      '<div><strong>'+esc(r.region)+'</strong></div><div class="muted">'+r.count+' site</div>'+
+      '<div style="font-size:12px"><span style="color:#2563eb;font-weight:700">P '+fmtPct(planNow)+'</span> '+
+      '<span style="color:#ea580c;font-weight:700">A '+fmtPct(r.progress)+'</span> '+
+      '<span style="color:'+(dev>=0?'#15803d':'#b91c1c')+';font-weight:700">D '+(dev>=0?'+':'')+fmtPct(dev)+'</span></div></div>';
   });
   h+='</div>';
   h+='</div></div>';
@@ -485,10 +503,14 @@ function renderDashboard(){
     '<text x="80" y="94" text-anchor="middle" font-size="10" fill="#5d6d7a">keseluruhan</text></svg>'+
     '<div style="flex:1;min-width:260px">'+legendHtml+'</div></div></div>';
 
-  h+='<div class="grid two"><div class="card"><h2>Lokasi site</h2>'+
+  h+='<div class="grid main"><div class="card"><h2>Lokasi site</h2>'+
     '<p class="muted">Warna titik menunjukkan status progres. Angka di samping titik adalah progres site. Geser dan zoom peta untuk detail.</p>'+
     '<div class="flex" style="margin-bottom:8px"><span class="badge green">● ≥75% sesuai</span><span class="badge">● ≥50% berjalan</span>'+
     '<span class="badge amber">● ≥25% waspada</span><span class="badge red">● &lt;25% terlambat</span></div>'+
+    '<div class="flex" style="margin-bottom:8px"><button class="btn secondary small" onclick="App.mapZoomAll()">Zoom semua site</button>'+
+    '<select id="map-zoom-site" style="max-width:260px" onchange="App.mapZoomSite(this.value)"><option value="">Zoom ke site…</option>'+
+    d.sites.map(function(x){return '<option value="'+esc(x.name)+'">'+x.sort+'. '+esc(x.name)+' — '+fmtPct(x.weighted)+'</option>';}).join('')+
+    '</select><span class="muted">Klik titik untuk zoom dekat ke lokasi site.</span></div>'+
     '<div id="leaflet-map"></div><div id="map-fallback" style="display:none">'+mapSvg(d.sites)+'</div></div>';
   var layoutDocs=d.mediaDocs.filter(function(x){return x.category==='F';});
   var fotoDocs=d.mediaDocs.filter(function(x){return x.category==='G';});
@@ -1173,6 +1195,8 @@ var App={
     }
     if(p)p.catch(showError);
   },
+  mapZoomAll:function(){if(state._leafletMap&&state._mapBounds)state._leafletMap.flyToBounds(state._mapBounds,{padding:[36,36],duration:1.2});},
+  mapZoomSite:function(name){if(state._leafletMap&&state._mapMarkers&&state._mapMarkers[name])state._leafletMap.flyTo(state._mapMarkers[name],13,{duration:1.4});},
   fullscreen:function(){
     if(document.fullscreenElement){document.exitFullscreen();document.body.classList.remove('fs-mode');return;}
     document.body.classList.add('fs-mode');
