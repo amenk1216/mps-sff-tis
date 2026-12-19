@@ -472,7 +472,7 @@ actions.login = async (ctx) => {
   }
   await q('UPDATE users SET failed_attempts=0, locked_until=NULL WHERE id=$1', [u.id]);
   await createSession(ctx.res, ctx.req, u.id, 'user', null);
-  return { user: { id: u.id, username: u.username, name: u.name, role: u.role } };
+  let siteName='ALL'; if(u.site_id){const sr=await q('SELECT name FROM sites WHERE id=$1',[u.site_id]); if(sr.rows.length) siteName=sr.rows[0].name;} return { user: { id: u.id, username: u.username, name: u.name, role: u.role, siteName } };
 };
 
 actions.logout = async (ctx) => {
