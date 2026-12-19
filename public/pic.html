@@ -2589,10 +2589,5 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
   }
 </script>
 
-<script>
-(function(){function show(){var d=document.createElement('div');d.id='prayerBox';d.style.cssText='position:fixed;right:14px;bottom:14px;z-index:9999;background:rgba(20,9,11,.94);color:#fff;border:1px solid rgba(251,113,133,.5);border-radius:14px;padding:12px 14px;font:600 13px Inter,system-ui;box-shadow:0 14px 34px rgba(0,0,0,.4)';d.textContent='🕌 Memuat waktu shalat…';document.body.appendChild(d);
-fetch('https://api.aladhan.com/v1/timingsByCity?city=Jakarta&country=Indonesia&method=20').then(function(r){return r.json();}).then(function(j){var t=j.data.timings;d.innerHTML='🕌 <b>Waktu Shalat Jakarta</b><br>Subuh '+t.Fajr+' · Dzuhur '+t.Dhuhr+'<br>Ashar '+t.Asr+' · Maghrib '+t.Maghrib+' · Isya '+t.Isha;}).catch(function(){d.textContent='🕌 Waktu shalat belum termuat';});}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show);else show();})();
-</script>
 </body>
 </html>
