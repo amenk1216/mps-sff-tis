@@ -235,7 +235,7 @@ function renderAuth(error){
 
 function renderShell(content){
   var tabs=[['dashboard','Dashboard'],['monitoring','Monitoring'],['dokumen','Dokumen'],
-    ['timeplan','Timeplan'],['masterdata','Masterdata']];
+    ['laporan','Laporan PIC'],['timeplan','Timeplan'],['masterdata','Masterdata']];
   if(state.presentation) tabs=[['dashboard','Dashboard']];
   var h='<header class="top"><div><h1>MPS FSS-TIS</h1>'+
     '<div class="sub">Manajemen Proyek FSS TIS — Tahap 1</div></div><div class="userbox">';
@@ -891,6 +891,43 @@ function renderDokumen(data){
 }
 
 /* ================= timeplan ================= */
+
+function renderLaporan(data){
+  var reports=data.reports||[];
+  var today=new Date().toISOString().slice(0,10);
+  var reported={};reports.forEach(function(r){if(String(r.report_date).slice(0,10)===today)reported[r.site_name]=1;});
+  var done=Object.keys(reported).length,total=(state.sites||[]).length;
+  var h='<div class="card hero"><div class="flex"><div><h2>Laporan Harian PIC</h2>'+
+    '<p class="muted" style="color:#e0f2f7">Satu pintu dengan dashboard. Laporan tersimpan langsung masuk data proyek dan terkirim otomatis ke Telegram bila bot sudah dihubungkan administrator.</p></div>'+
+    '<div style="text-align:center"><div style="font-size:34px;font-weight:800">'+done+' / '+total+'</div><div>sudah lapor hari ini</div></div></div></div>';
+  h+='<div class="card"><h2>Input laporan harian</h2><form id="report-form"><div class="grid two">'+
+    '<div><label>Site</label><select name="site_id" required>'+(state.sites||[]).map(function(x){return '<option value="'+x.id+'">'+esc(x.sort+'. '+x.name+' ('+x.region+')')+'</option>';}).join('')+'</select></div>'+
+    '<div><label>Tanggal laporan</label><input name="report_date" type="date" value="'+today+'" required></div>'+
+    '<div><label>Nama PIC</label><input name="pic_name" value="'+esc(state.user?state.user.name:'')+'" required></div>'+
+    '<div><label>No. HP / WhatsApp PIC</label><input name="pic_phone" placeholder="08xxxxxxxxxx"></div>'+
+    '<div><label>Cuaca site</label><select name="weather"><option>Cerah</option><option>Berawan</option><option>Mendung</option><option>Hujan Ringan</option><option>Hujan Deras</option></select></div>'+
+    '<div><label>Jumlah manpower</label><input name="manpower" type="number" min="0" value="0" required></div>'+
+    '<div><label>Status progres site</label><select name="status"><option>On Track</option><option>Ahead</option><option>Delay</option><option>Hold</option></select></div>'+
+    '<div><label>Target penyelesaian site</label><input name="target_date" type="date"></div></div>'+
+    '<label style="margin-top:10px">Aktivitas harian</label><textarea name="activity" rows="3" required placeholder="Pekerjaan yang dilakukan hari ini"></textarea>'+
+    '<div class="grid two"><div><label>Kendala / isu di lapangan</label><textarea name="obstacle" rows="2"></textarea></div>'+
+    '<div><label>Solusi</label><textarea name="solution" rows="2"></textarea></div></div>'+
+    '<label>Rencana pekerjaan besok</label><textarea name="tomorrow_plan" rows="2"></textarea>'+
+    '<label>Keterangan tambahan</label><textarea name="notes" rows="2"></textarea>'+
+    '<p><button class="btn">Simpan & Kirim Laporan</button></p></form></div>';
+  h+='<div class="card"><h2>Riwayat laporan terbaru</h2>';
+  if(!reports.length)h+='<p class="muted">Belum ada laporan masuk.</p>';
+  else{h+='<div style="overflow:auto"><table><thead><tr><th>Tanggal</th><th>Site</th><th>PIC</th><th>Aktivitas</th><th>Manpower</th><th>Status</th><th>Telegram</th></tr></thead><tbody>';
+    reports.forEach(function(r){h+='<tr><td>'+esc(String(r.report_date).slice(0,10))+'</td><td><b>'+esc(r.site_name)+'</b></td><td>'+esc(r.pic_name)+'</td><td>'+esc(r.activity)+'</td><td>'+esc(r.manpower)+'</td><td>'+esc(r.status)+'</td><td>'+(r.telegram_sent?'Terkirim':'Belum')+'</td></tr>';});
+    h+='</tbody></table></div>';}
+  h+='</div>';
+  renderShell(h);
+  $('report-form').addEventListener('submit',function(ev){ev.preventDefault();var f=new FormData(ev.target),o={};
+    f.forEach(function(v,k){o[k]=v;});
+    api('dailyReportCreate',o).then(function(r){
+      toast(r.telegram_sent?'Laporan tersimpan & notifikasi Telegram terkirim.':(r.telegram_configured?'Laporan tersimpan, Telegram gagal terkirim.':'Laporan tersimpan. Bot Telegram belum dihubungkan administrator.'));
+      App.go('laporan');}).catch(function(e){toast(e.message);});});
+}
 function renderTimeplan(data){
   var tasks=data.tasks;
   var h='<div class="card"><div class="flex"><h2 style="margin:0">Timeplan &amp; Gantt</h2><span class="spacer"></span>'+
@@ -1195,6 +1232,9 @@ var App={
     } else if(view==='dokumen'){
       p=api('documents',{siteId:state.docSite,category:state.docCat,search:state.docSearch})
         .then(renderDokumen);
+    } else if(view==='laporan'){
+      p=Promise.all([api('dailyReports'),api('sites')]).then(function(r){
+        state.sites=r[1].sites;renderLaporan(r[0]);});
     } else if(view==='timeplan'){
       p=api('tasks').then(renderTimeplan);
     } else if(view==='masterdata'){

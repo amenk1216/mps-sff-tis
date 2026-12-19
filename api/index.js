@@ -221,6 +221,14 @@ async function ensureSchema() {
       planned_start DATE, planned_end DATE, actual_start DATE, actual_end DATE,
       progress DOUBLE PRECISION NOT NULL DEFAULT 0, notes TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS daily_reports (
+      id SERIAL PRIMARY KEY, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+      report_date DATE NOT NULL, pic_name TEXT NOT NULL DEFAULT '', pic_phone TEXT NOT NULL DEFAULT '',
+      weather TEXT NOT NULL DEFAULT '', activity TEXT NOT NULL, manpower INT NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'On Track', obstacle TEXT NOT NULL DEFAULT '',
+      solution TEXT NOT NULL DEFAULT '', tomorrow_plan TEXT NOT NULL DEFAULT '',
+      target_date DATE, notes TEXT NOT NULL DEFAULT '', telegram_sent BOOLEAN NOT NULL DEFAULT FALSE,
+      created_by TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
     // Seed 29 site Tahap 1 bila tabel sites kosong.
     const c = await q('SELECT COUNT(*)::int AS n FROM sites');
     if (c.rows[0].n === 0) {
@@ -942,6 +950,57 @@ actions.generateDataList = async (ctx) => {
   return { document: doc, rows: rows.length };
 };
 
+
+
+/* ---- laporan harian PIC (gabungan portal PIC lapangan) ---- */
+async function sendTelegram(text) {
+  const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chat) return false;
+  try {
+    const r = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chat, text }) });
+    return r.ok;
+  } catch (e) { return false; }
+}
+actions.dailyReports = async (ctx) => {
+  requireUserRead(ctx.auth);
+  const r = await q(`SELECT d.*, s.name AS site_name, s.region FROM daily_reports d
+    JOIN sites s ON s.id=d.site_id ORDER BY d.report_date DESC, d.id DESC LIMIT 200`);
+  return { reports: r.rows };
+};
+actions.dailyReportCreate = async (ctx) => {
+  requireRole(ctx.auth, CAN_FIELD);
+  const b = ctx.body, siteId = parseInt(b.site_id, 10);
+  if (!siteId || !cleanStr(b.activity, 2000)) throw new ApiError(400, 'Site dan aktivitas wajib diisi.');
+  const site = (await q('SELECT name FROM sites WHERE id=$1', [siteId])).rows[0];
+  if (!site) throw new ApiError(404, 'Site tidak ditemukan.');
+  const date = cleanStr(b.report_date, 10) || new Date().toISOString().slice(0, 10);
+  const ins = await q(`INSERT INTO daily_reports
+    (site_id, report_date, pic_name, pic_phone, weather, activity, manpower, status,
+     obstacle, solution, tomorrow_plan, target_date, notes, created_by)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+    [siteId, date, cleanStr(b.pic_name, 120) || ctx.auth.user.name, cleanStr(b.pic_phone, 40),
+     cleanStr(b.weather, 40), cleanStr(b.activity, 2000), Math.max(0, parseInt(b.manpower, 10) || 0),
+     cleanStr(b.status, 40) || 'On Track', cleanStr(b.obstacle, 2000), cleanStr(b.solution, 2000),
+     cleanStr(b.tomorrow_plan, 2000), cleanStr(b.target_date, 10) || null,
+     cleanStr(b.notes, 2000), ctx.auth.user.username]);
+  const text = 'LAPORAN HARIAN FSS TIS\nSite: ' + site.name + '\nTanggal: ' + date +
+    '\nPIC: ' + (cleanStr(b.pic_name, 120) || ctx.auth.user.name) +
+    '\nAktivitas: ' + cleanStr(b.activity, 500) + '\nManpower: ' + (parseInt(b.manpower, 10) || 0) +
+    '\nStatus: ' + (cleanStr(b.status, 40) || 'On Track') +
+    (cleanStr(b.obstacle, 500) ? '\nKendala: ' + cleanStr(b.obstacle, 500) : '') +
+    (cleanStr(b.tomorrow_plan, 500) ? '\nRencana besok: ' + cleanStr(b.tomorrow_plan, 500) : '');
+  const sent = await sendTelegram(text);
+  if (sent) await q('UPDATE daily_reports SET telegram_sent=TRUE WHERE id=$1', [ins.rows[0].id]);
+  return { ok: true, id: ins.rows[0].id, telegram_sent: sent,
+    telegram_configured: !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) };
+};
+actions.dailyReportDelete = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  await q('DELETE FROM daily_reports WHERE id=$1', [parseInt(ctx.body.id, 10)]);
+  return { ok: true };
+};
 
 /* ---- simulasi project FSS (data contoh, bisa dikosongkan lagi) ---- */
 actions.simulationSeed = async (ctx) => {
