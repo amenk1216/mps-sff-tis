@@ -519,7 +519,9 @@ actions.dashboard = async (ctx) => {
       ORDER BY d.created_at DESC LIMIT 60`, [ids]);
     mediaDocs = md.rows;
   }
+  const sim = await q(`SELECT value FROM settings WHERE key='simulation'`);
   return {
+    simulation: Boolean(sim.rows.length && sim.rows[0].value === true),
     weights, sites, regions: allRegions, regionProgress, matrix,
     kpi: {
       totalSites: sites.length, overallProgress: overall,
@@ -931,6 +933,13 @@ actions.generateDataList = async (ctx) => {
 actions.simulationSeed = async (ctx) => {
   const user = requireRole(ctx.auth, ['Admin']);
   const sites = await listSites();
+  const sim = await q(`SELECT value FROM settings WHERE key='simulation'`);
+  const alreadySimulation = Boolean(sim.rows.length && sim.rows[0].value === true);
+  if (!alreadySimulation && sites.some((s) => s.boq_indoor || s.boq_outdoor || s.boq_acs ||
+      s.prog_persiapan || s.prog_instalasi || s.prog_pengujian || s.prog_dokumentasi ||
+      (s.team_name && !s.team_name.startsWith('[SIMULASI]')))) {
+    throw new ApiError(409, 'Simulasi tidak diisi: data nyata sudah ada di site. Kosongkan data nyata dulu atau batalkan, supaya tidak tertimpa data contoh.');
+  }
   const teamNames = ['[SIMULASI] Tim SFF Jakarta', '[SIMULASI] Tim SFF Jawa',
     '[SIMULASI] Tim SFF Sumatera', '[SIMULASI] Tim SFF Kalimantan-Sulawesi-Nusra'];
   const teamIds = [];
@@ -1001,9 +1010,16 @@ actions.simulationClear = async (ctx) => {
   await q(`DELETE FROM weekly_targets WHERE week_label LIKE '[SIMULASI]%'`);
   await q(`DELETE FROM snapshots WHERE week_label LIKE '[SIMULASI]%'`);
   await q(`DELETE FROM weekly_notes WHERE week_label LIKE '[SIMULASI]%' OR content LIKE '[SIMULASI]%'`);
+  const simTeams = await q(`SELECT id FROM teams WHERE name LIKE '[SIMULASI]%'`);
+  const simTeamIds = simTeams.rows.map((r) => r.id);
+  if (simTeamIds.length) {
+    // Hanya site yang masih memakai tim simulasi yang dikosongkan;
+    // site yang sudah dialihkan ke tim nyata tidak disentuh.
+    await q(`UPDATE sites SET team_id=NULL, boq_indoor=0, boq_outdoor=0, boq_acs=0,
+      prog_persiapan=0, prog_instalasi=0, prog_pengujian=0, prog_dokumentasi=0, updated_at=now()
+      WHERE team_id = ANY($1::int[])`, [simTeamIds]);
+  }
   await q(`DELETE FROM teams WHERE name LIKE '[SIMULASI]%'`);
-  await q(`UPDATE sites SET team_id=NULL, boq_indoor=0, boq_outdoor=0, boq_acs=0,
-    prog_persiapan=0, prog_instalasi=0, prog_pengujian=0, prog_dokumentasi=0, updated_at=now()`);
   await q(`INSERT INTO settings (key,value) VALUES ('simulation','false'::jsonb)
     ON CONFLICT (key) DO UPDATE SET value='false'::jsonb`);
   return { ok: true };

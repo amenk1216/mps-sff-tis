@@ -389,6 +389,9 @@ function initLeafletMap(sites){
 function renderDashboard(){
   var d=state.dash,k=d.kpi;
   var h='';
+  if(d.simulation){
+    h+='<div class="warnbox" style="font-size:15px;text-align:center"><strong>DATA SIMULASI</strong> — angka di dashboard ini contoh untuk presentasi, bukan progres nyata project SFF.</div>';
+  }
   if(!state.boot.driveConfigured && !state.presentation){
     h+='<div class="warnbox"><strong>Penyimpanan Google Drive belum dihubungkan administrator.</strong> '+
       'Upload dan generator dokumen belum bisa dipakai sampai DRIVE_WEBHOOK_URL &amp; DRIVE_SECRET dipasang (lihat README).</div>';
