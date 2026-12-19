@@ -232,6 +232,8 @@ async function ensureSchema() {
     await q(`ALTER TABLE sites ADD COLUMN IF NOT EXISTS po_name TEXT NOT NULL DEFAULT ''`);
     await q(`ALTER TABLE sites ADD COLUMN IF NOT EXISTS sow TEXT NOT NULL DEFAULT ''`);
     await q(`ALTER TABLE sites ADD COLUMN IF NOT EXISTS telegram_chat_id TEXT NOT NULL DEFAULT ''`);
+    await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS site_id INTEGER REFERENCES sites(id) ON DELETE SET NULL`);
+    await q(`ALTER TABLE daily_reports ADD COLUMN IF NOT EXISTS photo_url TEXT NOT NULL DEFAULT ''`);
     await q(`CREATE TABLE IF NOT EXISTS boq_items (
       id SERIAL PRIMARY KEY, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
       number TEXT NOT NULL DEFAULT '', name TEXT NOT NULL, target DOUBLE PRECISION NOT NULL DEFAULT 0,
