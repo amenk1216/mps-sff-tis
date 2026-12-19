@@ -1,5 +1,5 @@
 /**
- * MPS SFF-TIS — Google Apps Script: penyimpanan berkas ke Google Drive pemilik.
+ * MPS FSS-TIS — Google Apps Script: penyimpanan berkas ke Google Drive pemilik.
  *
  * Pasang:
  * 1. Buka https://script.google.com (login akun Google pemilik Drive), proyek baru.
@@ -19,7 +19,7 @@
  *   {secret, op:'download', fileId}                          -> {base64, mime, name, size}
  *   {secret, op:'delete',   fileId}                          -> {ok:true}
  * Folder dibuat otomatis mengikuti folderPath, mis.
- *   MPS SFF-TIS/D - Berita Acara/STO KOTA
+ *   MPS FSS-TIS/D - Berita Acara/STO KOTA
  */
 
 function jsonOut_(obj) {
@@ -42,9 +42,9 @@ function safeName_(name) {
 
 /** Ambil/buat folder berjenjang dari path "A/B/C" mulai dari My Drive. */
 function folderByPath_(folderPath) {
-  var parts = String(folderPath || 'MPS SFF-TIS')
+  var parts = String(folderPath || 'MPS FSS-TIS')
     .split('/').map(function (p) { return safeName_(p); }).filter(Boolean);
-  if (!parts.length) parts = ['MPS SFF-TIS'];
+  if (!parts.length) parts = ['MPS FSS-TIS'];
   var folder = DriveApp.getRootFolder();
   for (var i = 0; i < parts.length; i++) {
     var it = folder.getFoldersByName(parts[i]);
@@ -99,5 +99,5 @@ function doPost(e) {
 
 /** Buka URL Web app di browser untuk memastikan deployment hidup (tanpa data). */
 function doGet() {
-  return jsonOut_({ ok: true, service: 'MPS SFF-TIS Drive', hint: 'Gunakan POST dari aplikasi.' });
+  return jsonOut_({ ok: true, service: 'MPS FSS-TIS Drive', hint: 'Gunakan POST dari aplikasi.' });
 }

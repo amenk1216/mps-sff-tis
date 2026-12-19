@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MPS SFF-TIS — Manajemen Proyek SFF TIS</title>
+<title>MPS FSS-TIS — Manajemen Proyek FSS TIS</title>
 <style>
 :root{--bg:#eef2f5;--card:#fff;--ink:#17242e;--muted:#5d6d7a;--line:#d7e0e7;
 --brand:#0b5563;--brand2:#0e7490;--accent:#d97706;--ok:#15803d;--bad:#b91c1c;--warn:#b45309;
@@ -122,7 +122,7 @@ header.top h1{font-size:16px}main{padding:10px}.card{padding:12px}}
 <div class="modal" id="modal"><div class="box" id="modal-box"></div></div>
 <script>
 'use strict';
-/* ================= MPS SFF-TIS SPA ================= */
+/* ================= MPS FSS-TIS SPA ================= */
 var state = {
   boot: null, user: null, presentation: false, view: 'dashboard',
   dash: null, sites: [], teams: [], weights: null,
@@ -184,8 +184,8 @@ function teamOptions(selected){
 /* ================= autentikasi ================= */
 function renderAuth(error){
   var needsSetup = state.boot && state.boot.needsSetup;
-  var h = '<div class="auth-wrap"><div class="logo"><h1>MPS SFF-TIS</h1>'+
-    '<div class="muted">Manajemen Proyek SFF TIS</div></div><div class="card">';
+  var h = '<div class="auth-wrap"><div class="logo"><h1>MPS FSS-TIS</h1>'+
+    '<div class="muted">Manajemen Proyek FSS TIS</div></div><div class="card">';
   if(error) h += '<div class="err">'+esc(error)+'</div>';
   if(needsSetup){
     h += '<h2>Buat akun Administrator pertama</h2>'+
@@ -207,7 +207,7 @@ function renderAuth(error){
     '<form id="pres-form"><label>Kode presentasi</label><input name="code" required placeholder="Kode dari Admin/PM">'+
     '<p><button class="btn secondary" style="width:100%">Buka Dashboard Presentasi</button></p></form>';
   }
-  h += '</div><footer>MPS SFF-TIS</footer></div>';
+  h += '</div><footer>MPS FSS-TIS</footer></div>';
   $('root').innerHTML = h;
   var sf=$('setup-form');
   if(sf) sf.addEventListener('submit',function(ev){ev.preventDefault();
@@ -237,8 +237,8 @@ function renderShell(content){
   var tabs=[['dashboard','Dashboard'],['monitoring','Monitoring'],['dokumen','Dokumen'],
     ['timeplan','Timeplan'],['masterdata','Masterdata']];
   if(state.presentation) tabs=[['dashboard','Dashboard']];
-  var h='<header class="top"><div><h1>MPS SFF-TIS</h1>'+
-    '<div class="sub">Manajemen Proyek SFF TIS — Tahap 1</div></div><div class="userbox">';
+  var h='<header class="top"><div><h1>MPS FSS-TIS</h1>'+
+    '<div class="sub">Manajemen Proyek FSS TIS — Tahap 1</div></div><div class="userbox">';
   if(state.presentation){
     h+='<span class="badge amber">Mode presentasi (read-only)</span>'+
        '<button class="btn secondary small" onclick="App.logout()">Keluar</button>';
@@ -252,7 +252,7 @@ function renderShell(content){
   tabs.forEach(function(t){
     h+='<button class="'+(state.view===t[0]?'active':'')+'" onclick="App.go(\''+t[0]+'\')">'+t[1]+'</button>';
   });
-  h+='</nav><main>'+content+'</main><footer>MPS SFF-TIS · Berkas tersimpan di Google Drive administrator</footer>';
+  h+='</nav><main>'+content+'</main><footer>MPS FSS-TIS · Berkas tersimpan di Google Drive administrator</footer>';
   $('root').innerHTML=h;
   var tip=document.getElementById('chart-tip');
   document.querySelectorAll('[data-tip]').forEach(function(el){
@@ -400,7 +400,7 @@ function renderDashboard(){
   var d=state.dash,k=d.kpi;
   var h='';
   if(d.simulation){
-    h+='<div class="warnbox" style="font-size:15px;text-align:center"><strong>DATA SIMULASI</strong> — angka di dashboard ini contoh untuk presentasi, bukan progres nyata project SFF.</div>';
+    h+='<div class="warnbox" style="font-size:15px;text-align:center"><strong>DATA SIMULASI</strong> — angka di dashboard ini contoh untuk presentasi, bukan progres nyata project FSS.</div>';
   }
   if(!state.boot.driveConfigured && !state.presentation){
     h+='<div class="warnbox"><strong>Penyimpanan Google Drive belum dihubungkan administrator.</strong> '+
@@ -414,7 +414,7 @@ function renderDashboard(){
     '<select id="f-site" onchange="App.dashFilter()">'+siteOptions(state.dashSite,true)+'</select></div></div></div>';
 
   var donutC=2*Math.PI*52, donutOff=donutC*(1-Math.min(100,k.overallProgress)/100);
-  h+='<div class="card hero"><div class="flex"><div><h2>Manajemen Proyek SFF TIS — Tahap 1</h2>'+
+  h+='<div class="card hero"><div class="flex"><div><h2>Manajemen Proyek FSS TIS — Tahap 1</h2>'+
     '<div class="muted">29 STO se-Indonesia · progres, material, dokumen, dan peta site dalam satu dashboard</div>'+
     '<p style="margin:12px 0 0"><button class="btn" style="background:#f59e0b;border-color:#f59e0b;color:#451a03" onclick="App.fullscreen()">⛶ Layar penuh presentasi</button></p></div>'+
     '<span class="spacer"></span><div class="donut-wrap"><svg class="donut donut-svg" data-tip="Progres keseluruhan '+fmtPct(k.overallProgress)+'" width="128" height="128" viewBox="0 0 128 128">'+
@@ -793,7 +793,7 @@ function renderDokumen(data){
   }
   if(canField()){
     h+='<div class="card"><h2>Unggah dokumen</h2>'+
-      '<p class="muted">Berkas disimpan ke Google Drive administrator pada folder MPS SFF-TIS / kategori / site. '+
+      '<p class="muted">Berkas disimpan ke Google Drive administrator pada folder MPS FSS-TIS / kategori / site. '+
       'Maksimal <strong>'+maxMb+' MB per berkas</strong> (batas kiriman server). Berkas lebih besar: kompres dulu, '+
       'atau unggah langsung ke Drive. Bisa memilih banyak berkas sekaligus; semuanya dikaitkan ke 1 site + 1 kategori.</p>'+
       '<form id="up-form"><div class="form-grid">'+
@@ -809,7 +809,7 @@ function renderDokumen(data){
       '<form id="ba-form"><div class="form-grid"><div><label>Site</label><select name="siteId" required>'+
       siteOptions(state.docSite||'',false)+'</select></div>'+
       '<div><label>Tanggal</label><input name="date" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div>'+
-      '<div class="wide"><label>Judul (opsional)</label><input name="title" placeholder="Berita Acara Pekerjaan SFF TIS"></div>'+
+      '<div class="wide"><label>Judul (opsional)</label><input name="title" placeholder="Berita Acara Pekerjaan FSS TIS"></div>'+
       '<div class="wide"><label>Catatan (opsional)</label><textarea name="notes" rows="2"></textarea></div></div>'+
       '<button class="btn small">Buat &amp; simpan ke Drive (D)</button></form></div>'+
       '<div class="card"><h2>Generator Data List CSV</h2>'+
@@ -974,9 +974,9 @@ function renderTimeplan(data){
 function renderMasterdata(data){
   var h='';
   if(isAdmin()){
-    h+='<div class="card"><h2>Data simulasi project SFF</h2>'+
-      '<p class="muted">Isi data contoh project SFF di 29 STO (tim, BOQ, progres, material, target Kurva S, snapshot, catatan, timeplan) untuk presentasi. Semua data simulasi ditandai [SIMULASI] dan bisa dikosongkan lagi, kembali bersih tanpa menghapus site dan akun.</p>'+
-      '<div class="flex"><button class="btn" onclick="App.simulationSeed()">Isi simulasi project SFF</button>'+
+    h+='<div class="card"><h2>Data simulasi project FSS</h2>'+
+      '<p class="muted">Isi data contoh project FSS di 29 STO (tim, BOQ, progres, material, target Kurva S, snapshot, catatan, timeplan) untuk presentasi. Semua data simulasi ditandai [SIMULASI] dan bisa dikosongkan lagi, kembali bersih tanpa menghapus site dan akun.</p>'+
+      '<div class="flex"><button class="btn" onclick="App.simulationSeed()">Isi simulasi project FSS</button>'+
       '<button class="btn danger" onclick="App.simulationClear()">Kosongkan data simulasi</button></div></div>';
   }
   // Site
@@ -1225,7 +1225,7 @@ var App={
   simulationSeed:function(){
     if(!state._simSeedArm){state._simSeedArm=true;toast('Klik sekali lagi tombol Isi simulasi untuk memastikan. Data contoh bertanda [SIMULASI].');return;}
     state._simSeedArm=false;
-    api('simulationSeed').then(function(){toast('Simulasi project SFF terisi.');App.go('dashboard');}).catch(function(e){toast(e.message);});
+    api('simulationSeed').then(function(){toast('Simulasi project FSS terisi.');App.go('dashboard');}).catch(function(e){toast(e.message);});
   },
   simulationClear:function(){
     if(!state._simClearArm){state._simClearArm=true;toast('Klik sekali lagi tombol Kosongkan untuk memastikan. Site dan akun tetap.');return;}
@@ -1358,7 +1358,7 @@ $('modal').addEventListener('click',function(ev){if(ev.target.id==='modal')App.c
     }
     renderAuth();
   }).catch(function(e){
-    $('root').innerHTML='<div class="auth-wrap"><div class="card"><h2>MPS SFF-TIS</h2>'+
+    $('root').innerHTML='<div class="auth-wrap"><div class="card"><h2>MPS FSS-TIS</h2>'+
       '<div class="err">'+esc(e.message)+'</div>'+
       '<p class="muted">Bila ini pemasangan baru, administrator perlu memasang DATABASE_URL (Neon PostgreSQL) '+
       'di Environment Variables Vercel lalu redeploy. Lihat README.</p></div></div>';

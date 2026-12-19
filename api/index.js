@@ -1,6 +1,6 @@
 'use strict';
 /**
- * MPS SFF-TIS — satu endpoint serverless: POST /api  { action, ... }
+ * MPS FSS-TIS — satu endpoint serverless: POST /api  { action, ... }
  * Penyimpanan: PostgreSQL (DATABASE_URL) untuk data + metadata berkas.
  * Isi berkas TIDAK disimpan di sini: diteruskan ke Google Apps Script
  * (DRIVE_WEBHOOK_URL + DRIVE_SECRET) yang menyimpannya di Google Drive.
@@ -825,7 +825,7 @@ function checkUploadPayload(name, base64) {
 async function saveDocument(user, site, category, name, mime, base64) {
   // driveUpload melempar pesan jelas bila Drive belum dihubungkan;
   // tidak ada fallback simpan ke Vercel/Blob/database.
-  const folderPath = `MPS SFF-TIS/${category} - ${CATEGORIES[category]}/${site.name}`;
+  const folderPath = `MPS FSS-TIS/${category} - ${CATEGORIES[category]}/${site.name}`;
   const up = await driveUpload(name, mime, base64, folderPath);
   const size = Number(up.size) || Math.floor(base64.length * 3 / 4);
   const r = await q(`INSERT INTO documents (site_id,category,name,mime,size,drive_file_id,drive_url,uploaded_by)
@@ -871,7 +871,7 @@ actions.generateBeritaAcara = async (ctx) => {
   const site = await getSite(ctx.body.siteId);
   const weights = await getWeights();
   const mats = await q('SELECT * FROM materials WHERE site_id=$1 ORDER BY category, name', [site.id]);
-  const title = cleanStr(ctx.body.title, 160) || `Berita Acara Pekerjaan SFF TIS — ${site.name}`;
+  const title = cleanStr(ctx.body.title, 160) || `Berita Acara Pekerjaan FSS TIS — ${site.name}`;
   const date = validDateOrNull(ctx.body.date) || new Date().toISOString().slice(0, 10);
   const notes = cleanStr(ctx.body.notes, 2000);
   const weighted = weightedProgress(site, weights);
@@ -885,8 +885,8 @@ h1{font-size:20px;text-align:center;margin-bottom:4px}.sub{text-align:center;col
 table{border-collapse:collapse;width:100%;margin:12px 0 24px}th,td{border:1px solid #999;padding:7px 9px;text-align:left;font-size:14px}
 th{background:#eef2f6}.sign{display:flex;gap:60px;margin-top:56px}.sign div{flex:1}.line{margin-top:72px;border-top:1px solid #333;padding-top:6px}
 @media print{body{margin:18mm}}</style></head><body>
-<h1>${escapeHtml(title)}</h1><div class="sub">MPS SFF-TIS · ${escapeHtml(date)}</div>
-<p>Pada tanggal ${escapeHtml(date)} telah dilaksanakan pencatatan pekerjaan instalasi SFF TIS pada site berikut.</p>
+<h1>${escapeHtml(title)}</h1><div class="sub">MPS FSS-TIS · ${escapeHtml(date)}</div>
+<p>Pada tanggal ${escapeHtml(date)} telah dilaksanakan pencatatan pekerjaan instalasi FSS TIS pada site berikut.</p>
 <table><tr><th style="width:32%">Site</th><td>${escapeHtml(site.name)}</td></tr>
 <tr><th>Region / TREG</th><td>${escapeHtml(site.region)} / ${escapeHtml(site.treg)}</td></tr>
 <tr><th>Alamat</th><td>${escapeHtml(site.address || '-')}</td></tr>
@@ -896,7 +896,7 @@ th{background:#eef2f6}.sign{display:flex;gap:60px;margin-top:56px}.sign div{flex
 <h2 style="font-size:16px">Material</h2>
 <table><tr><th>Nama</th><th>Kategori</th><th>Rencana</th><th>Terpasang</th><th>Status</th></tr>${matRows}</table>
 ${notes ? `<h2 style="font-size:16px">Catatan</h2><p>${escapeHtml(notes).replace(/\n/g, '<br>')}</p>` : ''}
-<p>Dokumen ini dibuat otomatis dari aplikasi MPS SFF-TIS oleh ${escapeHtml(user.name)} (${escapeHtml(user.username)}). Periksa kembali sebelum ditandatangani.</p>
+<p>Dokumen ini dibuat otomatis dari aplikasi MPS FSS-TIS oleh ${escapeHtml(user.name)} (${escapeHtml(user.username)}). Periksa kembali sebelum ditandatangani.</p>
 <div class="sign"><div>Pihak pelaksana<div class="line">( nama &amp; tanda tangan )</div></div>
 <div>Pihak penerima<div class="line">( nama &amp; tanda tangan )</div></div></div>
 </body></html>`;
@@ -943,7 +943,7 @@ actions.generateDataList = async (ctx) => {
 };
 
 
-/* ---- simulasi project SFF (data contoh, bisa dikosongkan lagi) ---- */
+/* ---- simulasi project FSS (data contoh, bisa dikosongkan lagi) ---- */
 actions.simulationSeed = async (ctx) => {
   const user = requireRole(ctx.auth, ['Admin']);
   const sites = await listSites();
@@ -954,8 +954,8 @@ actions.simulationSeed = async (ctx) => {
       (s.team_name && !s.team_name.startsWith('[SIMULASI]')))) {
     throw new ApiError(409, 'Simulasi tidak diisi: data nyata sudah ada di site. Kosongkan data nyata dulu atau batalkan, supaya tidak tertimpa data contoh.');
   }
-  const teamNames = ['[SIMULASI] Tim SFF Jakarta', '[SIMULASI] Tim SFF Jawa',
-    '[SIMULASI] Tim SFF Sumatera', '[SIMULASI] Tim SFF Kalimantan-Sulawesi-Nusra'];
+  const teamNames = ['[SIMULASI] Tim FSS Jakarta', '[SIMULASI] Tim FSS Jawa',
+    '[SIMULASI] Tim FSS Sumatera', '[SIMULASI] Tim FSS Kalimantan-Sulawesi-Nusra'];
   const teamIds = [];
   for (const name of teamNames) {
     const ex = await q('SELECT id FROM teams WHERE name=$1', [name]);
@@ -976,14 +976,14 @@ actions.simulationSeed = async (ctx) => {
       [site.id, teamFor(site.region), indoor, outdoor, acs, persiapan, instalasi, pengujian, dokumentasi]);
     await q(`DELETE FROM materials WHERE site_id=$1 AND notes LIKE '[SIMULASI]%'`, [site.id]);
     const mats = [
-      ['Panel kontrol SFF', 1, instalasi > 30 ? 1 : 0, instalasi > 70 ? 'Teruji' : instalasi > 30 ? 'Terpasang' : 'Tiba di site'],
+      ['Panel kontrol FSS', 1, instalasi > 30 ? 1 : 0, instalasi > 70 ? 'Teruji' : instalasi > 30 ? 'Terpasang' : 'Tiba di site'],
       ['Detektor asap', indoor + outdoor, Math.round((indoor + outdoor) * instalasi / 100), instalasi > 70 ? 'Terpasang' : 'Dalam pengiriman'],
       ['Tabung gas inert', acs + 1, Math.round((acs + 1) * instalasi / 100), instalasi > 50 ? 'Tiba di site' : 'Belum datang'],
       ['Nozzle dan pipa distribusi', indoor, Math.round(indoor * instalasi / 100), instalasi > 70 ? 'Terpasang' : 'Dalam pengiriman'],
     ];
     for (const m of mats) {
       await q(`INSERT INTO materials (site_id,name,category,qty_planned,qty_installed,status,notes,updated_by)
-        VALUES ($1,$2,'Lainnya',$3,$4,$5,'[SIMULASI] Data contoh project SFF',$6)`,
+        VALUES ($1,$2,'Lainnya',$3,$4,$5,'[SIMULASI] Data contoh project FSS',$6)`,
         [site.id, m[0], m[1], m[2], m[3], user.username]);
     }
     await q(`DELETE FROM tasks WHERE site_id=$1 AND title LIKE '[SIMULASI]%'`, [site.id]);
@@ -991,8 +991,8 @@ actions.simulationSeed = async (ctx) => {
     const end = new Date(start.getTime() + 45 * 864e5);
     const iso = (d) => d.toISOString().slice(0, 10);
     await q(`INSERT INTO tasks (site_id,team_id,title,phase,planned_start,planned_end,actual_start,progress,notes)
-      VALUES ($1,$2,$3,'Instalasi',$4,$5,$4,$6,'[SIMULASI] Jadwal contoh instalasi SFF')`,
-      [site.id, teamFor(site.region), '[SIMULASI] Instalasi SFF ' + site.name, iso(start), iso(end), instalasi]);
+      VALUES ($1,$2,$3,'Instalasi',$4,$5,$4,$6,'[SIMULASI] Jadwal contoh instalasi FSS')`,
+      [site.id, teamFor(site.region), '[SIMULASI] Instalasi FSS ' + site.name, iso(start), iso(end), instalasi]);
   }
   await q(`DELETE FROM weekly_targets WHERE week_label LIKE '[SIMULASI]%'`);
   await q(`DELETE FROM snapshots WHERE week_label LIKE '[SIMULASI]%'`);

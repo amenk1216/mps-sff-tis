@@ -1,6 +1,6 @@
-# MPS SFF-TIS — Manajemen Proyek SFF TIS
+# MPS FSS-TIS — Manajemen Proyek FSS TIS
 
-Aplikasi web berbahasa Indonesia untuk memantau proyek SFF TIS Tahap 1
+Aplikasi web berbahasa Indonesia untuk memantau proyek FSS TIS Tahap 1
 (29 site): dashboard + kurva S, monitoring progres 4 tahap, material,
 dokumen A–I, timeplan/Gantt, masterdata, mode presentasi read-only.
 
@@ -53,12 +53,12 @@ dipanggil, termasuk seed 29 site Tahap 1 bila tabel `sites` masih kosong.
 
 Ini yang menghubungkan aplikasi ke Google Drive Anda. Berkas akan tersimpan
 di Drive akun Google yang dipakai memasang script ini, pada folder
-`MPS SFF-TIS/<kategori>/<site>`.
+`MPS FSS-TIS/<kategori>/<site>`.
 
 1. Buka <https://script.google.com> dan login dengan akun Google pemilik Drive.
 2. Klik **New project** (Proyek baru).
 3. Hapus semua isi editor kode, lalu tempel seluruh isi file `gas/Code.gs`
-   dari folder ini. Klik ikon simpan (atau Ctrl+S), beri nama mis. `MPS SFF-TIS Drive`.
+   dari folder ini. Klik ikon simpan (atau Ctrl+S), beri nama mis. `MPS FSS-TIS Drive`.
 4. Buat secret: pikirkan kata sandi acak panjang (mis. gabungan 4 kata + angka,
    minimal 24 karakter). Catat baik-baik; jangan dibagikan ke siapa pun dan
    jangan dikirim lewat chat.
@@ -68,7 +68,7 @@ di Drive akun Google yang dipakai memasang script ini, pada folder
    - Value: secret dari langkah 4
    Lalu **Save script properties**.
 6. Klik **Deploy → New deployment**. Pada *Select type* pilih **Web app**, isi:
-   - Description: `MPS SFF-TIS`
+   - Description: `MPS FSS-TIS`
    - Execute as: **Me** (akun Anda)
    - Who has access: **Anyone**
    
@@ -77,14 +77,14 @@ di Drive akun Google yang dipakai memasang script ini, pada folder
    permintaan ditolak dan tidak ada berkas yang bisa diakses.
 7. Klik **Deploy**, lalu **Authorize access** dan izinkan akses Google Drive
    (pilih akun Anda; bila muncul peringatan "Google hasn't verified this app",
-   klik **Advanced → Go to MPS SFF-TIS Drive (unsafe)** — ini script milik Anda sendiri).
+   klik **Advanced → Go to MPS FSS-TIS Drive (unsafe)** — ini script milik Anda sendiri).
 8. Salin **Web app URL** yang berakhiran `/exec`.
 9. Di Vercel → Project Settings → Environment Variables, isi:
    - `DRIVE_WEBHOOK_URL` = URL `/exec` dari langkah 8
    - `DRIVE_SECRET` = secret yang sama persis dengan langkah 4–5
 10. **Redeploy** project Vercel. Buka aplikasi, login sebagai Admin, lalu uji
     upload satu berkas kecil di menu Dokumen. Berkas harus muncul di Google
-    Drive pada folder `MPS SFF-TIS/...` dan bisa dipratinjau dari aplikasi.
+    Drive pada folder `MPS FSS-TIS/...` dan bisa dipratinjau dari aplikasi.
 
 Catatan Apps Script:
 
