@@ -2346,7 +2346,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     const p = document.getElementById('admUser_pin').value.trim();
     const r = document.getElementById('admUser_role').value;
     const l = document.getElementById('admUser_loc').value.trim();
-    if (!u || !p || !l) return showToast("Lengkapi form user terlebih dahulu!", "error");
+    if (!u || !l) return showToast("Lengkapi form user terlebih dahulu!", "error");
 
     const btn = document.getElementById('btnSaveUser');
     const ori = btn.innerHTML;
