@@ -402,6 +402,7 @@ function normalizeSite(s) {
     team_id: s.team_id || null, team_name: s.team_name || '', sort: toInt(s.sort, 999),
     prog_persiapan: Number(s.prog_persiapan) || 0, prog_instalasi: Number(s.prog_instalasi) || 0,
     prog_pengujian: Number(s.prog_pengujian) || 0, prog_dokumentasi: Number(s.prog_dokumentasi) || 0,
+    po_name: s.po_name || '', sow: s.sow || '', telegram_chat_id: s.telegram_chat_id || '',
   };
 }
 async function getSite(id) {
