@@ -595,9 +595,10 @@ actions.siteCreate = async (ctx) => {
   const f = siteFields(ctx.body);
   if (!f.name) throw new ApiError(400, 'Nama site wajib diisi.');
   try {
-    const r = await q(`INSERT INTO sites (code,name,region,treg,address,lat,lng,boq_indoor,boq_outdoor,boq_acs,team_id,sort)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
-      [f.code, f.name, f.region, f.treg, f.address, f.lat, f.lng, f.boq_indoor, f.boq_outdoor, f.boq_acs, f.team_id, f.sort]);
+    const r = await q(`INSERT INTO sites (code,name,region,treg,address,lat,lng,boq_indoor,boq_outdoor,boq_acs,team_id,sort,po_name,sow,telegram_chat_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
+      [f.code, f.name, f.region, f.treg, f.address, f.lat, f.lng, f.boq_indoor, f.boq_outdoor, f.boq_acs, f.team_id, f.sort,
+       cleanStr(ctx.body.po_name, 200), cleanStr(ctx.body.sow, 500), cleanStr(ctx.body.telegram_chat_id, 60)]);
     return { site: await getSite(r.rows[0].id) };
   } catch (e) {
     if (String(e.message).includes('unique') || e.code === '23505') throw new ApiError(409, 'Nama site sudah ada.');
@@ -970,8 +971,8 @@ actions.generateDataList = async (ctx) => {
 
 
 /* ---- laporan harian PIC (gabungan portal PIC lapangan) ---- */
-async function sendTelegram(text) {
-  const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
+async function sendTelegram(text, chatOverride) {
+  const token = process.env.TELEGRAM_BOT_TOKEN, chat = chatOverride || process.env.TELEGRAM_CHAT_ID;
   if (!token || !chat) return false;
   try {
     const r = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
@@ -1010,7 +1011,7 @@ actions.dailyReportCreate = async (ctx) => {
   requireRole(ctx.auth, CAN_FIELD);
   const b = ctx.body, siteId = parseInt(b.site_id, 10);
   if (!siteId || !cleanStr(b.activity, 2000)) throw new ApiError(400, 'Site dan aktivitas wajib diisi.');
-  const site = (await q('SELECT name FROM sites WHERE id=$1', [siteId])).rows[0];
+  const site = (await q('SELECT name, telegram_chat_id FROM sites WHERE id=$1', [siteId])).rows[0];
   if (!site) throw new ApiError(404, 'Site tidak ditemukan.');
   const date = cleanStr(b.report_date, 10) || new Date().toISOString().slice(0, 10);
   const ins = await q(`INSERT INTO daily_reports
@@ -1028,10 +1029,38 @@ actions.dailyReportCreate = async (ctx) => {
     '\nStatus: ' + (cleanStr(b.status, 40) || 'On Track') +
     (cleanStr(b.obstacle, 500) ? '\nKendala: ' + cleanStr(b.obstacle, 500) : '') +
     (cleanStr(b.tomorrow_plan, 500) ? '\nRencana besok: ' + cleanStr(b.tomorrow_plan, 500) : '');
-  const sent = await sendTelegram(text);
+  const sent = await sendTelegram(text, site.telegram_chat_id || null);
   if (sent) await q('UPDATE daily_reports SET telegram_sent=TRUE WHERE id=$1', [ins.rows[0].id]);
   return { ok: true, id: ins.rows[0].id, telegram_sent: sent,
-    telegram_configured: !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) };
+    telegram_configured: !!(process.env.TELEGRAM_BOT_TOKEN && (site.telegram_chat_id || process.env.TELEGRAM_CHAT_ID)) };
+};
+actions.dailyReportUpdate = async (ctx) => {
+  requireRole(ctx.auth, CAN_FIELD);
+  const b = ctx.body, id = parseInt(b.id, 10);
+  if (!id || !cleanStr(b.activity, 2000)) throw new ApiError(400, 'Laporan dan aktivitas wajib diisi.');
+  const r = await q(`UPDATE daily_reports SET report_date=$2, week_no=$3, day_no=$4, pic_name=$5,
+      manpower=$6, activity=$7, tomorrow_plan=$8, obstacle=$9, solution=$10,
+      progress_total=$11, matrix=$12::jsonb WHERE id=$1 RETURNING id`,
+    [id, cleanStr(b.report_date, 10) || new Date().toISOString().slice(0, 10),
+     Math.max(1, parseInt(b.week_no, 10) || 1), Math.max(1, parseInt(b.day_no, 10) || 1),
+     cleanStr(b.pic_name, 120) || ctx.auth.user.name, Math.max(0, parseInt(b.manpower, 10) || 0),
+     cleanStr(b.activity, 2000), cleanStr(b.tomorrow_plan, 2000), cleanStr(b.obstacle, 2000),
+     cleanStr(b.solution, 2000), Number(b.progress_total) || 0, JSON.stringify(b.matrix || {})]);
+  if (!r.rows.length) throw new ApiError(404, 'Laporan tidak ditemukan.');
+  return { ok: true, id };
+};
+actions.telegramSend = async (ctx) => {
+  requireRole(ctx.auth, CAN_FIELD);
+  const text = cleanStr(ctx.body.text, 4000);
+  if (!text) throw new ApiError(400, 'Teks laporan kosong.');
+  const site = (await q('SELECT telegram_chat_id FROM sites WHERE name=$1', [cleanStr(ctx.body.site_name, 120)])).rows[0];
+  const chat = (site && site.telegram_chat_id) || null;
+  if (!process.env.TELEGRAM_BOT_TOKEN || !(chat || process.env.TELEGRAM_CHAT_ID)) {
+    throw new ApiError(400, 'Alamat grup Telegram belum terisi di server/site ini, jadi belum bisa kirim.');
+  }
+  const sent = await sendTelegram(text, chat);
+  if (!sent) throw new ApiError(502, 'Telegram menolak kiriman, cek alamat grup dan bot sudah jadi anggota grup.');
+  return { ok: true };
 };
 actions.dailyReportDelete = async (ctx) => {
   requireRole(ctx.auth, CAN_MANAGE);
