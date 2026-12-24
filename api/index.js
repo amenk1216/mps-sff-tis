@@ -258,6 +258,7 @@ async function ensureSchema() {
     await q(`CREATE TABLE IF NOT EXISTS material_items (id SERIAL PRIMARY KEY, name TEXT UNIQUE NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
     await q(`CREATE TABLE IF NOT EXISTS material_matrix (id SERIAL PRIMARY KEY, item_name TEXT NOT NULL, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE(item_name,site_id))`);
     await q(`CREATE TABLE IF NOT EXISTS doc_checklist (id SERIAL PRIMARY KEY, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, group_code TEXT NOT NULL, doc_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE(site_id,group_code,doc_name))`);
+    await q(`CREATE TABLE IF NOT EXISTS prayer_reminder_log (id SERIAL PRIMARY KEY, log_date DATE NOT NULL, prayer TEXT NOT NULL, city TEXT NOT NULL, sent_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE(log_date,prayer,city))`);
     // Seed 29 site Tahap 1 bila tabel sites kosong.
     const c = await q('SELECT COUNT(*)::int AS n FROM sites');
     if (c.rows[0].n === 0) {
@@ -1618,6 +1619,110 @@ actions.timeplanData = async (ctx) => {
   const teams=(await q('SELECT * FROM teams ORDER BY name')).rows;
   const {tasks}=await actions.tasks(ctx);
   return {sites,teams,tasks};
+};
+
+
+/* ---- pengingat shalat 5 waktu ke grup Telegram (send-only) ---- */
+// Satu pesan per waktu shalat per tick berisi kota-kota site yang masuk
+// waktunya, supaya grup tidak banjir. Tanpa Tahajud.
+const PRAYER_CITIES = [
+  ['Jakarta',7,'WIB'],['Cirebon',7,'WIB'],['Bandung',7,'WIB'],['Tangerang',7,'WIB'],
+  ['Kudus',7,'WIB'],['Purwokerto',7,'WIB'],['Yogyakarta',7,'WIB'],['Solo',7,'WIB'],
+  ['Pasuruan',7,'WIB'],['Jember',7,'WIB'],['Semarang',7,'WIB'],
+  ['Bukittinggi',7,'WIB'],['Padang',7,'WIB'],['Medan',7,'WIB'],['Palembang',7,'WIB'],
+  ['Pontianak',7,'WIB'],
+  ['Bima',8,'WITA'],['Banjarmasin',8,'WITA'],['Balikpapan',8,'WITA'],
+  ['Manado',8,'WITA'],['Palu',8,'WITA'],['Maumere',8,'WITA'],['Samarinda',8,'WITA'],
+  ['Makassar',8,'WITA'],
+];
+const PRAYERS = [['Fajr','Subuh'],['Dhuhr','Dzuhur'],['Asr','Ashar'],['Maghrib','Maghrib'],['Isha','Isya']];
+function secretOk(given) {
+  const want = process.env.DRIVE_SECRET || '';
+  if (!want || !given) return false;
+  const a = Buffer.from(String(given)), b = Buffer.from(want);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+async function telegramGroupChatId() {
+  if (process.env.TELEGRAM_CHAT_ID) return process.env.TELEGRAM_CHAT_ID;
+  const saved = await q(`SELECT value FROM settings WHERE key='telegram_group_chat_id'`);
+  if (saved.rows.length && saved.rows[0].value) return String(saved.rows[0].value);
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return null;
+  try {
+    const r = await fetch('https://api.telegram.org/bot' + token + '/getUpdates?limit=100');
+    const j = await r.json();
+    const chats = [];
+    for (const u of (j.result || [])) {
+      const c = (u.message && u.message.chat) || (u.my_chat_member && u.my_chat_member.chat);
+      if (c && (c.type === 'group' || c.type === 'supergroup')) chats.push(c);
+    }
+    const pick = chats.filter((c) => /fss/i.test(c.title || '')).pop() || chats.pop();
+    if (pick) {
+      await q(`INSERT INTO settings (key,value) VALUES ('telegram_group_chat_id',$1::jsonb)
+        ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [JSON.stringify(String(pick.id))]);
+      return String(pick.id);
+    }
+  } catch (e) { /* grup belum ditemukan */ }
+  return null;
+}
+async function prayerSchedule(dateStr) {
+  const key = 'prayer_schedule_' + dateStr;
+  const cached = await q('SELECT value FROM settings WHERE key=$1', [key]);
+  if (cached.rows.length) return cached.rows[0].value;
+  const [y, m, d] = dateStr.split('-');
+  const out = {};
+  for (const [city] of PRAYER_CITIES) {
+    try {
+      const url = 'https://api.aladhan.com/v1/timingsByCity/' + d + '-' + m + '-' + y +
+        '?city=' + encodeURIComponent(city) + '&country=Indonesia&method=20';
+      const j = await (await fetch(url)).json();
+      if (j && j.data && j.data.timings) out[city] = j.data.timings;
+    } catch (e) { /* kota ini dilewati hari ini */ }
+  }
+  if (Object.keys(out).length) {
+    await q(`INSERT INTO settings (key,value) VALUES ($1,$2::jsonb)
+      ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [key, JSON.stringify(out)]);
+  }
+  return out;
+}
+actions.prayerTick = async (ctx) => {
+  if (!secretOk(ctx.body.secret)) throw new ApiError(403, 'Secret penjadwal salah.');
+  if (!process.env.TELEGRAM_BOT_TOKEN) throw new ApiError(503, 'TELEGRAM_BOT_TOKEN belum ada di server.');
+  const chat = await telegramGroupChatId();
+  if (!chat) throw new ApiError(503, 'Grup Telegram belum ditemukan server. Kirim satu pesan di grup Project FSs TIS, lalu tick lagi.');
+  if (ctx.body.test) {
+    const sent = await sendTelegram('[TES] Pengingat shalat otomatis Project FSS TIS sudah terpasang. Pesan berikutnya masuk sendiri pada 5 waktu shalat, tanpa Tahajud. — MPS FSS-TIS', chat);
+    if (!sent) throw new ApiError(502, 'Telegram menolak pesan tes.');
+    return { ok: true, test: true, sent: 1 };
+  }
+  const now = new Date();
+  // Tanggal acuan WIB (UTC+7); kota WITA tanggalnya sama kecuali lewat tengah malam setempat.
+  const wib = new Date(now.getTime() + 7 * 3600 * 1000);
+  const dateStr = wib.toISOString().slice(0, 10);
+  const schedule = await prayerSchedule(dateStr);
+  let sentMessages = 0; const sentPrayers = [];
+  for (const [key, label] of PRAYERS) {
+    const due = [];
+    for (const [city, offset, tz] of PRAYER_CITIES) {
+      const t = schedule[city] && schedule[city][key];
+      if (!t) continue;
+      const [hh, mm] = String(t).slice(0, 5).split(':').map(Number);
+      const local = new Date(now.getTime() + offset * 3600 * 1000);
+      const localMin = local.getUTCHours() * 60 + local.getUTCMinutes();
+      const diff = localMin - (hh * 60 + mm);
+      if (diff < 0 || diff > 14) continue; // jendela 15 menit, tick tiap 5 menit
+      const log = await q(`INSERT INTO prayer_reminder_log (log_date,prayer,city)
+        VALUES ($1,$2,$3) ON CONFLICT (log_date,prayer,city) DO NOTHING RETURNING id`,
+        [dateStr, label, city]);
+      if (log.rows.length) due.push(city + ' ' + String(t).slice(0, 5) + ' ' + tz);
+    }
+    if (due.length) {
+      const text = '🕌 Waktu Shalat ' + label + '\n' + due.join('\n') +
+        '\nMari tinggalkan pekerjaan sejenak dan shalat tepat waktu. — Project FSS TIS';
+      if (await sendTelegram(text, chat)) { sentMessages++; sentPrayers.push(label); }
+    }
+  }
+  return { ok: true, date: dateStr, sent_messages: sentMessages, prayers: sentPrayers };
 };
 
 /* ---------------- handler ---------------- */
