@@ -233,6 +233,9 @@ async function ensureSchema() {
     await q(`ALTER TABLE sites ADD COLUMN IF NOT EXISTS sow TEXT NOT NULL DEFAULT ''`);
     await q(`ALTER TABLE sites ADD COLUMN IF NOT EXISTS telegram_chat_id TEXT NOT NULL DEFAULT ''`);
     await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS site_id INTEGER REFERENCES sites(id) ON DELETE SET NULL`);
+    // Cakupan kode presentasi: NULL/kosong = semua site; site_id = satu site; region = satu region/area.
+    await q(`ALTER TABLE presentation_codes ADD COLUMN IF NOT EXISTS site_id INTEGER REFERENCES sites(id) ON DELETE SET NULL`);
+    await q(`ALTER TABLE presentation_codes ADD COLUMN IF NOT EXISTS region TEXT NOT NULL DEFAULT ''`);
     await q(`ALTER TABLE daily_reports ADD COLUMN IF NOT EXISTS photo_url TEXT NOT NULL DEFAULT ''`);
     await q(`CREATE TABLE IF NOT EXISTS boq_items (
       id SERIAL PRIMARY KEY, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
@@ -315,7 +318,7 @@ async function getAuth(req) {
   if (!token) return null;
   const r = await q(`SELECT s.token_hash, s.kind, s.last_seen_at, s.presentation_id,
       u.id AS user_id, u.username, u.name, u.role, u.active, u.site_id,
-      p.active AS pres_active, p.expires_at AS pres_expires
+      p.active AS pres_active, p.expires_at AS pres_expires, p.site_id AS pres_site_id, p.region AS pres_region
     FROM sessions s
     LEFT JOIN users u ON u.id = s.user_id
     LEFT JOIN presentation_codes p ON p.id = s.presentation_id
@@ -332,7 +335,7 @@ async function getAuth(req) {
       return null;
     }
     await q('UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1', [s.token_hash]);
-    return { kind: 'presentation' };
+    return { kind: 'presentation', site_id: s.pres_site_id || null, region: s.pres_region || '' };
   }
   if (!s.user_id || !s.active) return null;
   await q('UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1', [s.token_hash]);
@@ -543,6 +546,12 @@ actions.dashboard = async (ctx) => {
   let sites = await listSites(ctx.auth);
   const region = cleanStr(ctx.body.region, 80);
   const siteId = toInt(ctx.body.siteId);
+  // Kunci cakupan kode presentasi di server: site tertentu / region tertentu
+  // tidak bisa dilampaui lewat filter dari penerima link.
+  const presScope = ctx.auth.kind === 'presentation'
+    ? { site_id: ctx.auth.site_id || null, region: ctx.auth.region || '' } : null;
+  if (presScope && presScope.site_id) sites = sites.filter((s) => s.id === presScope.site_id);
+  else if (presScope && presScope.region) sites = sites.filter((s) => s.region === presScope.region);
   const allRegions = [...new Set(sites.map((s) => s.region).filter(Boolean))];
   if (region) sites = sites.filter((s) => s.region === region);
   if (siteId) sites = sites.filter((s) => s.id === siteId);
@@ -582,7 +591,7 @@ actions.dashboard = async (ctx) => {
   const targets = await q('SELECT * FROM weekly_targets ORDER BY week_date ASC, id ASC');
   const scoped = scopeSiteId(ctx.auth);
   const snaps = scoped ? { rows: [] } : await q('SELECT * FROM snapshots ORDER BY week_date ASC, id ASC');
-  const notes = scoped ? { rows: [] } : await q('SELECT * FROM weekly_notes ORDER BY created_at DESC LIMIT 20');
+  const notes = (scoped || (presScope && (presScope.site_id || presScope.region))) ? { rows: [] } : await q('SELECT * FROM weekly_notes ORDER BY created_at DESC LIMIT 20');
   let mediaDocs = [];
   if (ids.length) {
     const md = await q(`SELECT d.id, d.site_id, d.category, d.name, d.mime, d.size, d.drive_url, d.created_at, s.name AS site_name
@@ -595,6 +604,10 @@ actions.dashboard = async (ctx) => {
   }
   const sim = await q(`SELECT value FROM settings WHERE key='simulation'`);
   return {
+    presentationScope: presScope ? {
+      site_id: presScope.site_id, region: presScope.region,
+      site_name: presScope.site_id && sites.length ? sites[0].name : '',
+    } : null,
     simulation: Boolean(sim.rows.length && sim.rows[0].value === true),
     weights, sites, regions: allRegions, regionProgress, matrix,
     kpi: {
@@ -921,6 +934,15 @@ actions.documentDownload = async (ctx) => {
   assertSiteScope(ctx.auth, d.site_id);
   if (ctx.auth.kind === 'presentation' && !['F', 'G'].includes(d.category)) {
     throw new ApiError(403, 'Mode presentasi hanya untuk melihat dashboard.');
+  }
+  if (ctx.auth.kind === 'presentation' && ctx.auth.site_id && d.site_id !== ctx.auth.site_id) {
+    throw new ApiError(403, 'Dokumen ini di luar cakupan kode presentasi.');
+  }
+  if (ctx.auth.kind === 'presentation' && !ctx.auth.site_id && ctx.auth.region) {
+    const ds = await getSite(d.site_id).catch(() => null);
+    if (!ds || ds.region !== ctx.auth.region) {
+      throw new ApiError(403, 'Dokumen ini di luar cakupan kode presentasi.');
+    }
   }
   if (!d.drive_file_id) throw new ApiError(404, 'Berkas ini tidak memiliki rujukan Google Drive.');
   const got = await driveCall({ op: 'download', fileId: d.drive_file_id });
@@ -1398,18 +1420,27 @@ actions.weeklyNoteDelete = async (ctx) => {
 actions.presentationCreate = async (ctx) => {
   const user = requireRole(ctx.auth, CAN_MANAGE);
   const hours = Math.min(24 * 30, Math.max(1, Number(ctx.body.hours) || 24));
+  const scopeSiteId = toInt(ctx.body.siteId) || null;
+  const scopeRegion = scopeSiteId ? '' : cleanStr(ctx.body.region, 80);
+  if (scopeSiteId) await getSite(scopeSiteId);
+  if (scopeRegion) {
+    const rr = await q('SELECT COUNT(*)::int AS n FROM sites WHERE region=$1', [scopeRegion]);
+    if (!rr.rows[0].n) throw new ApiError(400, 'Region presentasi tidak ditemukan.');
+  }
   const code = crypto.randomBytes(9).toString('base64url').replace(/[-_]/g, '').slice(0, 12).toUpperCase();
   const expires = new Date(Date.now() + hours * 3600 * 1000);
-  const r = await q(`INSERT INTO presentation_codes (code_hash,label,expires_at,created_by)
-    VALUES ($1,$2,$3,$4) RETURNING id, label, expires_at, active, created_at`,
-    [sha256(code), cleanStr(ctx.body.label, 100), expires.toISOString(), user.username]);
+  const r = await q(`INSERT INTO presentation_codes (code_hash,label,expires_at,created_by,site_id,region)
+    VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, label, expires_at, active, created_at, site_id, region`,
+    [sha256(code), cleanStr(ctx.body.label, 100), expires.toISOString(), user.username, scopeSiteId, scopeRegion]);
   // Kode asli hanya ditampilkan sekali ini; database hanya menyimpan hash-nya.
   return { code, presentation: r.rows[0] };
 };
 actions.presentationList = async (ctx) => {
   requireRole(ctx.auth, CAN_MANAGE);
-  const r = await q(`SELECT id,label,expires_at,active,created_by,created_at,last_used_at
-    FROM presentation_codes ORDER BY created_at DESC LIMIT 50`);
+  const r = await q(`SELECT p.id,p.label,p.expires_at,p.active,p.created_by,p.created_at,p.last_used_at,
+      p.site_id,p.region,s.name AS site_name
+    FROM presentation_codes p LEFT JOIN sites s ON s.id=p.site_id
+    ORDER BY p.created_at DESC LIMIT 50`);
   return { presentations: r.rows };
 };
 actions.presentationDeactivate = async (ctx) => {
@@ -1427,7 +1458,7 @@ actions.presentationLogin = async (ctx) => {
   }
   await q('UPDATE presentation_codes SET last_used_at=now() WHERE id=$1', [r.rows[0].id]);
   await createSession(ctx.res, ctx.req, null, 'presentation', r.rows[0].id);
-  return { presentation: true, expires_at: r.rows[0].expires_at };
+  return { presentation: true, expires_at: r.rows[0].expires_at, site_id: r.rows[0].site_id || null, region: r.rows[0].region || '' };
 };
 
 /* ---- timeplan ---- */
