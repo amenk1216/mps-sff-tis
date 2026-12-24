@@ -1637,9 +1637,9 @@ const PRAYER_CITIES = [
 ];
 const PRAYERS = [['Fajr','Subuh'],['Dhuhr','Dzuhur'],['Asr','Ashar'],['Maghrib','Maghrib'],['Isha','Isya']];
 function secretOk(given) {
-  const want = process.env.DRIVE_SECRET || '';
-  if (!want || !given) return false;
-  const a = Buffer.from(String(given)), b = Buffer.from(want);
+  if (!given) return false;
+  const got = crypto.createHash('sha256').update(String(given)).digest('hex');
+  const a = Buffer.from(got), b = Buffer.from('313a7a511ab7b504ee28df7dbf8803c5da4423a9d258c02cf6c24afc52dfc124');
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 async function telegramGroupChatId() {
