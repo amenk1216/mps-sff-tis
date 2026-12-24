@@ -314,7 +314,7 @@ async function getAuth(req) {
   const token = parseCookies(req).mps_session;
   if (!token) return null;
   const r = await q(`SELECT s.token_hash, s.kind, s.last_seen_at, s.presentation_id,
-      u.id AS user_id, u.username, u.name, u.role, u.active,
+      u.id AS user_id, u.username, u.name, u.role, u.active, u.site_id,
       p.active AS pres_active, p.expires_at AS pres_expires
     FROM sessions s
     LEFT JOIN users u ON u.id = s.user_id
@@ -336,7 +336,7 @@ async function getAuth(req) {
   }
   if (!s.user_id || !s.active) return null;
   await q('UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1', [s.token_hash]);
-  return { kind: 'user', user: { id: s.user_id, username: s.username, name: s.name, role: s.role } };
+  return { kind: 'user', user: { id: s.user_id, username: s.username, name: s.name, role: s.role, site_id: s.site_id || null } };
 }
 class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -371,6 +371,25 @@ function requireUserRead(auth) {
   return auth.user;
 }
 
+/* Batas site PIC/Operator: role Lapangan dengan site_id hanya site itu.
+   Lapangan site_id NULL (ALL), Admin, PM, Viewer: tidak dibatasi. */
+function scopeSiteId(auth) {
+  if (auth && auth.kind === 'user' && auth.user.role === 'Lapangan' && auth.user.site_id) {
+    return toInt(auth.user.site_id);
+  }
+  return null;
+}
+function assertSiteScope(auth, siteId) {
+  const scope = scopeSiteId(auth);
+  if (scope && toInt(siteId) !== scope) {
+    throw new ApiError(403, 'Site ini bukan akses Anda. Anda hanya dapat melihat site yang ditentukan.');
+  }
+}
+function filterSitesScope(auth, sites) {
+  const scope = scopeSiteId(auth);
+  return scope ? sites.filter((s) => s.id === scope) : sites;
+}
+
 /* ---------------- Google Drive via Apps Script ---------------- */
 function driveConfigured() {
   return Boolean(process.env.DRIVE_WEBHOOK_URL && process.env.DRIVE_SECRET);
@@ -403,10 +422,10 @@ async function driveUpload(name, mime, base64, folderPath) {
 }
 
 /* ---------------- data bersama ---------------- */
-async function listSites() {
+async function listSites(auth) {
   const r = await q(`SELECT s.*, t.name AS team_name FROM sites s
     LEFT JOIN teams t ON t.id = s.team_id ORDER BY s.sort ASC, s.name ASC`);
-  return r.rows.map(normalizeSite);
+  return filterSitesScope(auth, r.rows.map(normalizeSite));
 }
 function normalizeSite(s) {
   return {
@@ -445,7 +464,7 @@ const actions = {};
 actions.bootstrap = async (ctx) => {
   const c = await q('SELECT COUNT(*)::int AS n FROM users');
   let bootUser = ctx.auth && ctx.auth.kind === 'user' ? { ...ctx.auth.user } : null;
-  if (bootUser) { bootUser.siteName = 'ALL'; const sr = await q('SELECT s.name FROM users u LEFT JOIN sites s ON s.id=u.site_id WHERE u.id=$1', [bootUser.id]); if (sr.rows.length && sr.rows[0].name) bootUser.siteName = sr.rows[0].name; }
+  if (bootUser) { bootUser.site_id = bootUser.site_id || null; bootUser.siteName = 'ALL'; const sr = await q('SELECT s.name FROM users u LEFT JOIN sites s ON s.id=u.site_id WHERE u.id=$1', [bootUser.id]); if (sr.rows.length && sr.rows[0].name) bootUser.siteName = sr.rows[0].name; }
   return {
     needsSetup: c.rows[0].n === 0,
     user: bootUser,
@@ -492,7 +511,7 @@ actions.login = async (ctx) => {
   }
   await q('UPDATE users SET failed_attempts=0, locked_until=NULL WHERE id=$1', [u.id]);
   await createSession(ctx.res, ctx.req, u.id, 'user', null);
-  let siteName='ALL'; if(u.site_id){const sr=await q('SELECT name FROM sites WHERE id=$1',[u.site_id]); if(sr.rows.length) siteName=sr.rows[0].name;} return { user: { id: u.id, username: u.username, name: u.name, role: u.role, siteName } };
+  let siteName='ALL'; if(u.site_id){const sr=await q('SELECT name FROM sites WHERE id=$1',[u.site_id]); if(sr.rows.length) siteName=sr.rows[0].name;} return { user: { id: u.id, username: u.username, name: u.name, role: u.role, site_id: u.site_id || null, siteName } };
 };
 
 actions.logout = async (ctx) => {
@@ -521,7 +540,7 @@ actions.changePassword = async (ctx) => {
 actions.dashboard = async (ctx) => {
   requireRead(ctx.auth);
   const weights = await getWeights();
-  let sites = await listSites();
+  let sites = await listSites(ctx.auth);
   const region = cleanStr(ctx.body.region, 80);
   const siteId = toInt(ctx.body.siteId);
   const allRegions = [...new Set(sites.map((s) => s.region).filter(Boolean))];
@@ -561,8 +580,9 @@ actions.dashboard = async (ctx) => {
   }));
 
   const targets = await q('SELECT * FROM weekly_targets ORDER BY week_date ASC, id ASC');
-  const snaps = await q('SELECT * FROM snapshots ORDER BY week_date ASC, id ASC');
-  const notes = await q('SELECT * FROM weekly_notes ORDER BY created_at DESC LIMIT 20');
+  const scoped = scopeSiteId(ctx.auth);
+  const snaps = scoped ? { rows: [] } : await q('SELECT * FROM snapshots ORDER BY week_date ASC, id ASC');
+  const notes = scoped ? { rows: [] } : await q('SELECT * FROM weekly_notes ORDER BY created_at DESC LIMIT 20');
   let mediaDocs = [];
   if (ids.length) {
     const md = await q(`SELECT d.id, d.site_id, d.category, d.name, d.mime, d.size, d.drive_url, d.created_at, s.name AS site_name
@@ -592,7 +612,7 @@ actions.dashboard = async (ctx) => {
 };
 
 /* ---- masterdata: site, tim, target, bobot, pengguna ---- */
-actions.sites = async (ctx) => { requireUserRead(ctx.auth); return { sites: await listSites(), weights: await getWeights() }; };
+actions.sites = async (ctx) => { requireUserRead(ctx.auth); return { sites: await listSites(ctx.auth), weights: await getWeights() }; };
 
 function siteFields(b) {
   const lat = b.lat === '' || b.lat == null ? null : Number(b.lat);
@@ -703,7 +723,7 @@ actions.siteImportCsv = async (ctx) => {
 };
 actions.exportSitesCsv = async (ctx) => {
   requireUserRead(ctx.auth);
-  const sites = await listSites();
+  const sites = await listSites(ctx.auth);
   return { filename: 'site-mps-sff-tis.csv', csv: toCsv(
     ['no', 'kode', 'nama', 'region', 'treg', 'alamat', 'lat', 'lng', 'boq_indoor', 'boq_outdoor', 'boq_acs', 'tim'],
     sites.map((s) => [s.sort, s.code, s.name, s.region, s.treg, s.address, s.lat, s.lng,
@@ -712,7 +732,7 @@ actions.exportSitesCsv = async (ctx) => {
 actions.exportProgressCsv = async (ctx) => {
   requireUserRead(ctx.auth);
   const weights = await getWeights();
-  const sites = await listSites();
+  const sites = await listSites(ctx.auth);
   return { filename: 'progres-mps-sff-tis.csv', csv: toCsv(
     ['no', 'nama', 'region', 'treg', 'persiapan_%', 'instalasi_%', 'pengujian_%', 'dokumentasi_%', 'progres_berbobot_%'],
     sites.map((s) => [s.sort, s.name, s.region, s.treg, s.prog_persiapan, s.prog_instalasi,
@@ -721,7 +741,10 @@ actions.exportProgressCsv = async (ctx) => {
 
 actions.teams = async (ctx) => {
   requireUserRead(ctx.auth);
-  const r = await q('SELECT * FROM teams ORDER BY name ASC');
+  const scope = scopeSiteId(ctx.auth);
+  const r = scope
+    ? await q('SELECT t.* FROM teams t JOIN sites s ON s.team_id=t.id WHERE s.id=$1 ORDER BY t.name ASC', [scope])
+    : await q('SELECT * FROM teams ORDER BY name ASC');
   return { teams: r.rows };
 };
 actions.teamSave = async (ctx) => {
@@ -841,7 +864,9 @@ actions.userDelete = async (ctx) => {
 actions.documents = async (ctx) => {
   requireUserRead(ctx.auth);
   const where = []; const params = [];
-  if (toInt(ctx.body.siteId)) { params.push(toInt(ctx.body.siteId)); where.push(`d.site_id=$${params.length}`); }
+  const docScope = scopeSiteId(ctx.auth);
+  if (docScope) { params.push(docScope); where.push(`d.site_id=$${params.length}`); }
+  else if (toInt(ctx.body.siteId)) { params.push(toInt(ctx.body.siteId)); where.push(`d.site_id=$${params.length}`); }
   if (CATEGORIES[cleanStr(ctx.body.category, 1)]) { params.push(cleanStr(ctx.body.category, 1)); where.push(`d.category=$${params.length}`); }
   if (cleanStr(ctx.body.search, 100)) {
     params.push('%' + cleanStr(ctx.body.search, 100) + '%');
@@ -881,6 +906,7 @@ actions.documentUpload = async (ctx) => {
   const user = requireRole(ctx.auth, CAN_FIELD);
   const category = cleanStr(ctx.body.category, 1).toUpperCase() || 'I';
   if (!CATEGORIES[category]) throw new ApiError(400, 'Kategori dokumen harus A sampai I.');
+  assertSiteScope(ctx.auth, ctx.body.siteId);
   const site = await getSite(ctx.body.siteId);
   const name = safeFileName(ctx.body.name);
   checkUploadPayload(name, ctx.body.base64);
@@ -892,6 +918,7 @@ actions.documentDownload = async (ctx) => {
   const r = await q('SELECT * FROM documents WHERE id=$1', [toInt(ctx.body.id)]);
   if (!r.rows.length) throw new ApiError(404, 'Dokumen tidak ditemukan.');
   const d = r.rows[0];
+  assertSiteScope(ctx.auth, d.site_id);
   if (ctx.auth.kind === 'presentation' && !['F', 'G'].includes(d.category)) {
     throw new ApiError(403, 'Mode presentasi hanya untuk melihat dashboard.');
   }
@@ -911,6 +938,7 @@ actions.documentDelete = async (ctx) => {
 
 actions.generateBeritaAcara = async (ctx) => {
   const user = requireRole(ctx.auth, CAN_FIELD);
+  assertSiteScope(ctx.auth, ctx.body.siteId);
   const site = await getSite(ctx.body.siteId);
   const weights = await getWeights();
   const mats = await q('SELECT * FROM materials WHERE site_id=$1 ORDER BY category, name', [site.id]);
@@ -952,7 +980,8 @@ ${notes ? `<h2 style="font-size:16px">Catatan</h2><p>${escapeHtml(notes).replace
 actions.generateDataList = async (ctx) => {
   const user = requireRole(ctx.auth, CAN_FIELD);
   const weights = await getWeights();
-  let sites = await listSites();
+  if (toInt(ctx.body.siteId)) assertSiteScope(ctx.auth, ctx.body.siteId);
+  let sites = await listSites(ctx.auth);
   if (toInt(ctx.body.siteId)) sites = sites.filter((s) => s.id === toInt(ctx.body.siteId));
   if (!sites.length) throw new ApiError(404, 'Site tidak ditemukan.');
   const ids = sites.map((s) => s.id);
@@ -1000,12 +1029,16 @@ async function sendTelegram(text, chatOverride) {
 }
 actions.boqItems = async (ctx) => {
   requireUserRead(ctx.auth);
+  assertSiteScope(ctx.auth, ctx.body.site_id);
   const r = await q('SELECT * FROM boq_items WHERE site_id=$1 ORDER BY sort,id', [parseInt(ctx.body.site_id,10)]);
   return { items: r.rows };
 };
 actions.boqAll = async (ctx) => {
   requireUserRead(ctx.auth);
-  const r = await q('SELECT * FROM boq_items ORDER BY site_id, sort, id');
+  const scope = scopeSiteId(ctx.auth);
+  const r = scope
+    ? await q('SELECT * FROM boq_items WHERE site_id=$1 ORDER BY site_id, sort, id', [scope])
+    : await q('SELECT * FROM boq_items ORDER BY site_id, sort, id');
   return { items: r.rows };
 };
 actions.boqSave = async (ctx) => {
@@ -1020,14 +1053,19 @@ actions.boqSave = async (ctx) => {
 };
 actions.dailyReports = async (ctx) => {
   requireUserRead(ctx.auth);
-  const r = await q(`SELECT d.*, s.name AS site_name, s.region FROM daily_reports d
-    JOIN sites s ON s.id=d.site_id ORDER BY d.report_date DESC, d.id DESC LIMIT 200`);
+  const scope = scopeSiteId(ctx.auth);
+  const r = scope
+    ? await q(`SELECT d.*, s.name AS site_name, s.region FROM daily_reports d
+        JOIN sites s ON s.id=d.site_id WHERE d.site_id=$1 ORDER BY d.report_date DESC, d.id DESC LIMIT 200`, [scope])
+    : await q(`SELECT d.*, s.name AS site_name, s.region FROM daily_reports d
+        JOIN sites s ON s.id=d.site_id ORDER BY d.report_date DESC, d.id DESC LIMIT 200`);
   return { reports: r.rows };
 };
 actions.dailyReportCreate = async (ctx) => {
   requireRole(ctx.auth, CAN_FIELD);
   const b = ctx.body, siteId = parseInt(b.site_id, 10);
   if (!siteId || !cleanStr(b.activity, 2000)) throw new ApiError(400, 'Site dan aktivitas wajib diisi.');
+  assertSiteScope(ctx.auth, siteId);
   const site = (await q('SELECT name, telegram_chat_id FROM sites WHERE id=$1', [siteId])).rows[0];
   if (!site) throw new ApiError(404, 'Site tidak ditemukan.');
   const date = cleanStr(b.report_date, 10) || new Date().toISOString().slice(0, 10);
@@ -1055,6 +1093,10 @@ actions.dailyReportUpdate = async (ctx) => {
   requireRole(ctx.auth, CAN_FIELD);
   const b = ctx.body, id = parseInt(b.id, 10);
   if (!id || !cleanStr(b.activity, 2000)) throw new ApiError(400, 'Laporan dan aktivitas wajib diisi.');
+  const existingReport = await q('SELECT site_id FROM daily_reports WHERE id=$1', [id]);
+  if (!existingReport.rows.length) throw new ApiError(404, 'Laporan tidak ditemukan.');
+  assertSiteScope(ctx.auth, existingReport.rows[0].site_id);
+  if (b.site_id) assertSiteScope(ctx.auth, b.site_id);
   const r = await q(`UPDATE daily_reports SET report_date=$2, week_no=$3, day_no=$4, pic_name=$5,
       manpower=$6, activity=$7, tomorrow_plan=$8, obstacle=$9, solution=$10,
       progress_total=$11, matrix=$12::jsonb WHERE id=$1 RETURNING id`,
@@ -1070,7 +1112,8 @@ actions.telegramSend = async (ctx) => {
   requireRole(ctx.auth, CAN_FIELD);
   const text = cleanStr(ctx.body.text, 4000);
   if (!text) throw new ApiError(400, 'Teks laporan kosong.');
-  const site = (await q('SELECT telegram_chat_id FROM sites WHERE name=$1', [cleanStr(ctx.body.site_name, 120)])).rows[0];
+  const site = (await q('SELECT id, telegram_chat_id FROM sites WHERE name=$1', [cleanStr(ctx.body.site_name, 120)])).rows[0];
+  if (site) assertSiteScope(ctx.auth, site.id);
   const chat = (site && site.telegram_chat_id) || null;
   if (!process.env.TELEGRAM_BOT_TOKEN || !(chat || process.env.TELEGRAM_CHAT_ID)) {
     throw new ApiError(400, 'Alamat grup Telegram belum terisi di server/site ini, jadi belum bisa kirim.');
@@ -1196,6 +1239,7 @@ actions.simulationClear = async (ctx) => {
 /* ---- monitoring: progres, material, matriks ---- */
 actions.progressUpdate = async (ctx) => {
   const user = requireRole(ctx.auth, CAN_FIELD);
+  assertSiteScope(ctx.auth, ctx.body.siteId);
   const site = await getSite(ctx.body.siteId);
   const next = {
     prog_persiapan: clampPercent(ctx.body.prog_persiapan),
@@ -1220,7 +1264,9 @@ actions.progressUpdate = async (ctx) => {
 actions.progressHistory = async (ctx) => {
   requireUserRead(ctx.auth);
   const params = []; let where = '';
-  if (toInt(ctx.body.siteId)) { params.push(toInt(ctx.body.siteId)); where = 'WHERE h.site_id=$1'; }
+  const histScope = scopeSiteId(ctx.auth);
+  if (histScope) { params.push(histScope); where = 'WHERE h.site_id=$1'; }
+  else if (toInt(ctx.body.siteId)) { params.push(toInt(ctx.body.siteId)); where = 'WHERE h.site_id=$1'; }
   const r = await q(`SELECT h.*, s.name AS site_name FROM progress_history h
     JOIN sites s ON s.id=h.site_id ${where} ORDER BY h.created_at DESC LIMIT 200`, params);
   return { history: r.rows.map((h) => ({
@@ -1233,13 +1279,20 @@ actions.progressHistory = async (ctx) => {
 actions.materials = async (ctx) => {
   requireUserRead(ctx.auth);
   const params = []; let where = '';
-  if (toInt(ctx.body.siteId)) { params.push(toInt(ctx.body.siteId)); where = 'WHERE m.site_id=$1'; }
+  const matScope = scopeSiteId(ctx.auth);
+  if (matScope) { params.push(matScope); where = 'WHERE m.site_id=$1'; }
+  else if (toInt(ctx.body.siteId)) { params.push(toInt(ctx.body.siteId)); where = 'WHERE m.site_id=$1'; }
   const r = await q(`SELECT m.*, s.name AS site_name FROM materials m
     JOIN sites s ON s.id=m.site_id ${where} ORDER BY s.sort, m.category, m.name LIMIT 1000`, params);
   return { materials: r.rows };
 };
 actions.materialSave = async (ctx) => {
   const user = requireRole(ctx.auth, CAN_FIELD);
+  assertSiteScope(ctx.auth, ctx.body.siteId);
+  if (toInt(ctx.body.id)) {
+    const exMat = await q('SELECT site_id FROM materials WHERE id=$1', [toInt(ctx.body.id)]);
+    if (exMat.rows.length) assertSiteScope(ctx.auth, exMat.rows[0].site_id);
+  }
   const site = await getSite(ctx.body.siteId);
   const name = cleanStr(ctx.body.name, 160);
   if (!name) throw new ApiError(400, 'Nama material wajib diisi.');
@@ -1258,13 +1311,18 @@ actions.materialSave = async (ctx) => {
 };
 actions.materialDelete = async (ctx) => {
   requireRole(ctx.auth, CAN_FIELD);
+  const exMat = await q('SELECT site_id FROM materials WHERE id=$1', [toInt(ctx.body.id)]);
+  if (exMat.rows.length) assertSiteScope(ctx.auth, exMat.rows[0].site_id);
   await q('DELETE FROM materials WHERE id=$1', [toInt(ctx.body.id)]);
   return { ok: true };
 };
 actions.documentMatrix = async (ctx) => {
   requireUserRead(ctx.auth);
-  const sites = await listSites();
-  const d = await q(`SELECT site_id, category, COUNT(*)::int AS n FROM documents GROUP BY site_id, category`);
+  const sites = await listSites(ctx.auth);
+  const scope = scopeSiteId(ctx.auth);
+  const d = scope
+    ? await q(`SELECT site_id, category, COUNT(*)::int AS n FROM documents WHERE site_id=$1 GROUP BY site_id, category`, [scope])
+    : await q(`SELECT site_id, category, COUNT(*)::int AS n FROM documents GROUP BY site_id, category`);
   const matrix = {};
   d.rows.forEach((row) => {
     if (!matrix[row.site_id]) matrix[row.site_id] = {};
@@ -1282,7 +1340,7 @@ actions.snapshotSave = async (ctx) => {
   let actual = ctx.body.actual_percent;
   if (actual === '' || actual == null) {
     const weights = await getWeights();
-    const sites = await listSites();
+    const sites = await listSites(ctx.auth);
     actual = sites.length
       ? Math.round((sites.reduce((a, s) => a + weightedProgress(s, weights), 0) / sites.length) * 100) / 100 : 0;
   }
@@ -1367,9 +1425,14 @@ function normalizeTask(t) {
 }
 actions.tasks = async (ctx) => {
   requireUserRead(ctx.auth);
-  const r = await q(`SELECT t.*, s.name AS site_name, tm.name AS team_name FROM tasks t
-    LEFT JOIN sites s ON s.id=t.site_id LEFT JOIN teams tm ON tm.id=t.team_id
-    ORDER BY t.planned_start ASC NULLS LAST, t.id ASC LIMIT 1000`);
+  const scope = scopeSiteId(ctx.auth);
+  const r = scope
+    ? await q(`SELECT t.*, s.name AS site_name, tm.name AS team_name FROM tasks t
+        LEFT JOIN sites s ON s.id=t.site_id LEFT JOIN teams tm ON tm.id=t.team_id
+        WHERE t.site_id=$1 ORDER BY t.planned_start ASC NULLS LAST, t.id ASC LIMIT 1000`, [scope])
+    : await q(`SELECT t.*, s.name AS site_name, tm.name AS team_name FROM tasks t
+        LEFT JOIN sites s ON s.id=t.site_id LEFT JOIN teams tm ON tm.id=t.team_id
+        ORDER BY t.planned_start ASC NULLS LAST, t.id ASC LIMIT 1000`);
   return { tasks: r.rows.map(normalizeTask) };
 };
 actions.taskSave = async (ctx) => {
@@ -1413,10 +1476,15 @@ actions.exportTasksCsv = async (ctx) => {
 function targets16(v){const a=Array.isArray(v)?v:[];return Array.from({length:16},(_,i)=>clampPercent(a[i]));}
 actions.masterdataData = async (ctx) => {
   requireUserRead(ctx.auth);
-  const sites = await listSites();
-  const teams = (await q('SELECT * FROM teams ORDER BY name ASC')).rows;
-  const wp = (await q('SELECT * FROM weekly_progress ORDER BY site_id, week_no')).rows;
-  const hist = (await q(`SELECT h.*, s.name AS site_name FROM weekly_progress_history h JOIN sites s ON s.id=h.site_id ORDER BY h.created_at DESC LIMIT 200`)).rows;
+  const sites = await listSites(ctx.auth);
+  const scope = scopeSiteId(ctx.auth);
+  const teams = (await actions.teams(ctx)).teams;
+  const wp = (scope
+    ? await q('SELECT * FROM weekly_progress WHERE site_id=$1 ORDER BY site_id, week_no', [scope])
+    : await q('SELECT * FROM weekly_progress ORDER BY site_id, week_no')).rows;
+  const hist = (scope
+    ? await q(`SELECT h.*, s.name AS site_name FROM weekly_progress_history h JOIN sites s ON s.id=h.site_id WHERE h.site_id=$1 ORDER BY h.created_at DESC LIMIT 200`, [scope])
+    : await q(`SELECT h.*, s.name AS site_name FROM weekly_progress_history h JOIN sites s ON s.id=h.site_id ORDER BY h.created_at DESC LIMIT 200`)).rows;
   let users = [];
   if (ctx.auth.user.role === 'Admin') users = (await actions.users(ctx)).users;
   const targets=(await q('SELECT * FROM weekly_targets ORDER BY week_date,id')).rows.map(t=>({...t,week_date:dateStr(t.week_date),target_percent:Number(t.target_percent)}));
@@ -1466,6 +1534,7 @@ actions.siteImportMaster = async (ctx) => {
 actions.weeklyProgressSave = async (ctx) => {
   const user=requireRole(ctx.auth, CAN_FIELD);
   const changes=Array.isArray(ctx.body.changes)?ctx.body.changes:[];
+  changes.forEach((c)=>{ if (toInt(c.site_id)) assertSiteScope(ctx.auth, c.site_id); });
   let saved=0;
   for(const c of changes){
     const siteId=toInt(c.site_id), week=Math.min(16,Math.max(1,toInt(c.week_no,1))), val=clampPercent(c.actual);
@@ -1480,7 +1549,7 @@ actions.weeklyProgressSave = async (ctx) => {
 actions.progressImport = async (ctx) => {
   const user=requireRole(ctx.auth, CAN_FIELD);
   const rows=Array.isArray(ctx.body.rows)?ctx.body.rows:[]; // {site, week_no, actual}
-  const sites=await listSites(); const byName={}; sites.forEach(s=>byName[s.name.toUpperCase()]=s.id);
+  const sites=await listSites(ctx.auth); const byName={}; sites.forEach(s=>byName[s.name.toUpperCase()]=s.id);
   let saved=0,skipped=0;
   for(const r of rows){const id=byName[cleanStr(r.site,120).toUpperCase()]; if(!id){skipped++;continue;}
     const week=Math.min(16,Math.max(1,toInt(r.week_no,1))), val=clampPercent(r.actual);
@@ -1502,13 +1571,19 @@ actions.userResetPassword = async (ctx) => {
 };
 actions.filesData = async (ctx) => {
   requireUserRead(ctx.auth);
-  const sites=await listSites();
-  const docs=(await q(`SELECT d.*,s.name AS site_name FROM documents d JOIN sites s ON s.id=d.site_id ORDER BY d.created_at DESC LIMIT 1000`)).rows;
-  const folders=(await q('SELECT * FROM doc_folders ORDER BY parent_path,name')).rows;
+  const sites=await listSites(ctx.auth);
+  const scope=scopeSiteId(ctx.auth);
+  const docs=(scope
+    ? await q(`SELECT d.*,s.name AS site_name FROM documents d JOIN sites s ON s.id=d.site_id WHERE d.site_id=$1 ORDER BY d.created_at DESC LIMIT 1000`,[scope])
+    : await q(`SELECT d.*,s.name AS site_name FROM documents d JOIN sites s ON s.id=d.site_id ORDER BY d.created_at DESC LIMIT 1000`)).rows;
+  const folders=(scope
+    ? await q('SELECT * FROM doc_folders WHERE site_id=$1 ORDER BY parent_path,name',[scope])
+    : await q('SELECT * FROM doc_folders ORDER BY parent_path,name')).rows;
   return {sites,documents:docs.map(d=>({...d,size:Number(d.size)})),folders,driveConfigured:driveConfigured(),maxFileBytes:MAX_FILE_BYTES};
 };
 actions.folderCreate = async (ctx) => {
   const user=requireRole(ctx.auth,CAN_FIELD);
+  assertSiteScope(ctx.auth, ctx.body.siteId);
   const site=await getSite(ctx.body.siteId); const name=cleanStr(ctx.body.name,120);
   if(!name) throw new ApiError(400,'Nama folder wajib diisi.');
   const r=await q(`INSERT INTO doc_folders (site_id,parent_path,name,created_by) VALUES ($1,$2,$3,$4)
@@ -1526,14 +1601,23 @@ actions.documentsDeleteBulk = async (ctx) => {
 };
 actions.beritaAcaraData = async (ctx) => {
   requireUserRead(ctx.auth);
-  const sites=await listSites();
-  const rows=(await q(`SELECT b.*,s.name AS site_name,d.name AS file_name FROM berita_acara b
-    LEFT JOIN sites s ON s.id=b.site_id LEFT JOIN documents d ON d.id=b.document_id ORDER BY b.ba_date DESC NULLS LAST,b.id DESC`)).rows;
+  const sites=await listSites(ctx.auth);
+  const scope=scopeSiteId(ctx.auth);
+  const rows=(scope
+    ? await q(`SELECT b.*,s.name AS site_name,d.name AS file_name FROM berita_acara b
+        LEFT JOIN sites s ON s.id=b.site_id LEFT JOIN documents d ON d.id=b.document_id WHERE b.site_id=$1 ORDER BY b.ba_date DESC NULLS LAST,b.id DESC`,[scope])
+    : await q(`SELECT b.*,s.name AS site_name,d.name AS file_name FROM berita_acara b
+        LEFT JOIN sites s ON s.id=b.site_id LEFT JOIN documents d ON d.id=b.document_id ORDER BY b.ba_date DESC NULLS LAST,b.id DESC`)).rows;
   return {sites,items:rows.map(r=>({...r,ba_date:dateStr(r.ba_date)}))};
 };
 actions.beritaAcaraSave = async (ctx) => {
   const user=requireRole(ctx.auth,CAN_FIELD);
   const title=cleanStr(ctx.body.title,200); if(!title) throw new ApiError(400,'Judul wajib diisi.');
+  if (scopeSiteId(ctx.auth)) assertSiteScope(ctx.auth, ctx.body.site_id);
+  if (toInt(ctx.body.id)) {
+    const exBa=await q('SELECT site_id FROM berita_acara WHERE id=$1',[toInt(ctx.body.id)]);
+    if (exBa.rows.length) assertSiteScope(ctx.auth, exBa.rows[0].site_id);
+  }
   const vals=[toInt(ctx.body.site_id)||null,title,validDateOrNull(ctx.body.ba_date),toInt(ctx.body.document_id)||null];
   if(toInt(ctx.body.id)){await q('UPDATE berita_acara SET site_id=$2,title=$3,ba_date=$4,document_id=COALESCE($5,document_id) WHERE id=$1',[toInt(ctx.body.id),...vals]);return{id:toInt(ctx.body.id)};}
   const r=await q(`INSERT INTO berita_acara (site_id,title,ba_date,document_id,created_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`,[...vals,user.username]);
@@ -1545,7 +1629,7 @@ actions.beritaAcaraDelete = async (ctx) => {
 };
 actions.generateDocumentTemplate = async (ctx) => {
   const user=requireRole(ctx.auth,CAN_FIELD);
-  const b=ctx.body, site=await getSite(b.site_id);
+  const b=ctx.body; assertSiteScope(ctx.auth, b.site_id); const site=await getSite(b.site_id);
   const tpl=cleanStr(b.template,60)||'Surat Jalan';
   const rows=[['Site',site.name],['Nomor',cleanStr(b.nomor,80)],['Tanggal',cleanStr(b.tanggal,20)],['Kota',cleanStr(b.kota,80)],
     ['Nama penerima',cleanStr(b.nama_penerima,120)],['Jabatan penerima',cleanStr(b.jabatan_penerima,120)],
@@ -1576,9 +1660,12 @@ ${cleanStr(b.catatan,2000)?`<h2 style="font-size:16px">Catatan</h2><p>${escapeHt
 actions.materialMatrix = async (ctx) => {
   requireUserRead(ctx.auth);
   await q(`INSERT INTO material_items (name) SELECT DISTINCT name FROM materials ON CONFLICT (name) DO NOTHING`);
-  const sites=await listSites();
+  const sites=await listSites(ctx.auth);
+  const scope=scopeSiteId(ctx.auth);
   const items=(await q('SELECT name FROM material_items ORDER BY name')).rows.map(r=>r.name);
-  const cells=(await q('SELECT item_name,site_id,status FROM material_matrix')).rows;
+  const cells=(scope
+    ? await q('SELECT item_name,site_id,status FROM material_matrix WHERE site_id=$1',[scope])
+    : await q('SELECT item_name,site_id,status FROM material_matrix')).rows;
   return {sites,items,cells};
 };
 actions.materialItemAdd = async (ctx) => {
@@ -1590,6 +1677,7 @@ actions.materialItemAdd = async (ctx) => {
 actions.materialCellSave = async (ctx) => {
   const user=requireRole(ctx.auth,CAN_FIELD);
   const cells=Array.isArray(ctx.body.cells)?ctx.body.cells:[];
+  cells.forEach((c)=>assertSiteScope(ctx.auth, c.site_id));
   const ok=['OK','OTW','PRS','','-'];
   let saved=0;
   for(const c of cells){const st=ok.includes(c.status)?c.status:'';
@@ -1600,12 +1688,16 @@ actions.materialCellSave = async (ctx) => {
 };
 actions.docChecklistData = async (ctx) => {
   requireUserRead(ctx.auth);
-  const sites=await listSites();
-  const cells=(await q('SELECT site_id,group_code,doc_name,status FROM doc_checklist')).rows;
+  const sites=await listSites(ctx.auth);
+  const scope=scopeSiteId(ctx.auth);
+  const cells=(scope
+    ? await q('SELECT site_id,group_code,doc_name,status FROM doc_checklist WHERE site_id=$1',[scope])
+    : await q('SELECT site_id,group_code,doc_name,status FROM doc_checklist')).rows;
   return {sites,cells};
 };
 actions.docChecklistSave = async (ctx) => {
   const user=requireRole(ctx.auth,CAN_FIELD);
+  assertSiteScope(ctx.auth, ctx.body.site_id);
   const ok=['OK','PRS','','-']; const st=ok.includes(ctx.body.status)?ctx.body.status:'';
   // Hanya status yang disimpan. Nilai sensitif (password/PIN/dll) tidak pernah diterima/dicatat.
   await q(`INSERT INTO doc_checklist (site_id,group_code,doc_name,status,updated_by,updated_at) VALUES ($1,$2,$3,$4,$5,now())
@@ -1615,8 +1707,8 @@ actions.docChecklistSave = async (ctx) => {
 };
 actions.timeplanData = async (ctx) => {
   requireUserRead(ctx.auth);
-  const sites=await listSites();
-  const teams=(await q('SELECT * FROM teams ORDER BY name')).rows;
+  const sites=await listSites(ctx.auth);
+  const teams=(await actions.teams(ctx)).teams;
   const {tasks}=await actions.tasks(ctx);
   return {sites,teams,tasks};
 };
