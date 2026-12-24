@@ -1027,6 +1027,21 @@ async function sendTelegram(text, chatOverride) {
     return r.ok;
   } catch (e) { return false; }
 }
+// Audio azan CC0 1.0 (public domain), karya Adam-synagda, Wikimedia Commons
+// "Beautiful adhan.ogg" https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg
+// Transkode MP3 resmi Commons, 2:34. Atribusi tidak wajib; dicatat di sini.
+const ADHAN_AUDIO_URL = 'https://upload.wikimedia.org/wikipedia/commons/transcoded/b/b0/Beautiful_adhan.ogg/Beautiful_adhan.ogg.mp3';
+async function sendTelegramAdhan(caption, chat) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token || !chat) return false;
+  try {
+    const r = await fetch('https://api.telegram.org/bot' + token + '/sendAudio', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chat, audio: ADHAN_AUDIO_URL,
+        caption: String(caption).slice(0, 1024), title: 'Azan', performer: 'Project FSS TIS' }) });
+    return r.ok;
+  } catch (e) { return false; }
+}
 actions.boqItems = async (ctx) => {
   requireUserRead(ctx.auth);
   assertSiteScope(ctx.auth, ctx.body.site_id);
@@ -1783,9 +1798,11 @@ actions.prayerTick = async (ctx) => {
   const chat = await telegramGroupChatId();
   if (!chat) throw new ApiError(503, 'Grup Telegram belum ditemukan server. Kirim satu pesan di grup Project FSs TIS, lalu tick lagi.');
   if (ctx.body.test) {
-    const sent = await sendTelegram('[TES] Pengingat shalat otomatis Project FSS TIS sudah terpasang. Pesan berikutnya masuk sendiri pada 5 waktu shalat, tanpa Tahajud. — MPS FSS-TIS', chat);
+    const testText = '[TES] Pengingat shalat otomatis Project FSS TIS sudah terpasang, lengkap dengan suara azan. Pesan berikutnya masuk sendiri pada 5 waktu shalat, tanpa Tahajud. — MPS FSS-TIS';
+    const audio = await sendTelegramAdhan(testText, chat);
+    const sent = audio || await sendTelegram(testText, chat);
     if (!sent) throw new ApiError(502, 'Telegram menolak pesan tes.');
-    return { ok: true, test: true, sent: 1 };
+    return { ok: true, test: true, sent: 1, audio: !!audio };
   }
   const now = new Date();
   // Tanggal acuan WIB (UTC+7); kota WITA tanggalnya sama kecuali lewat tengah malam setempat.
@@ -1811,7 +1828,8 @@ actions.prayerTick = async (ctx) => {
     if (due.length) {
       const text = '🕌 Waktu Shalat ' + label + '\n' + due.join('\n') +
         '\nMari tinggalkan pekerjaan sejenak dan shalat tepat waktu. — Project FSS TIS';
-      if (await sendTelegram(text, chat)) { sentMessages++; sentPrayers.push(label); }
+      const audio = await sendTelegramAdhan(text, chat);
+      if (audio || await sendTelegram(text, chat)) { sentMessages++; sentPrayers.push(label); }
     }
   }
   return { ok: true, date: dateStr, sent_messages: sentMessages, prayers: sentPrayers };
