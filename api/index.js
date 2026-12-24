@@ -244,6 +244,20 @@ async function ensureSchema() {
     await q(`ALTER TABLE daily_reports ADD COLUMN IF NOT EXISTS day_no INT NOT NULL DEFAULT 1`);
     await q(`ALTER TABLE daily_reports ADD COLUMN IF NOT EXISTS progress_total DOUBLE PRECISION NOT NULL DEFAULT 0`);
     await q(`ALTER TABLE daily_reports ADD COLUMN IF NOT EXISTS matrix JSONB NOT NULL DEFAULT '{}'::jsonb`);
+
+    await q(`ALTER TABLE sites ADD COLUMN IF NOT EXISTS area TEXT NOT NULL DEFAULT ''`);
+    await q(`ALTER TABLE sites ADD COLUMN IF NOT EXISTS personnel TEXT NOT NULL DEFAULT ''`);
+    await q(`ALTER TABLE sites ADD COLUMN IF NOT EXISTS target_mode TEXT NOT NULL DEFAULT 'kumulatif'`);
+    await q(`ALTER TABLE sites ADD COLUMN IF NOT EXISTS weekly_targets JSONB NOT NULL DEFAULT '[]'::jsonb`);
+    await q(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS folder_path TEXT NOT NULL DEFAULT ''`);
+    await q(`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT ''`);
+    await q(`CREATE TABLE IF NOT EXISTS doc_folders (id SERIAL PRIMARY KEY, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, parent_path TEXT NOT NULL DEFAULT '', name TEXT NOT NULL, created_by TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE(site_id,parent_path,name))`);
+    await q(`CREATE TABLE IF NOT EXISTS berita_acara (id SERIAL PRIMARY KEY, site_id INT REFERENCES sites(id) ON DELETE SET NULL, title TEXT NOT NULL, ba_date DATE, document_id INT REFERENCES documents(id) ON DELETE SET NULL, created_by TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS weekly_progress (id SERIAL PRIMARY KEY, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, week_no INT NOT NULL, actual DOUBLE PRECISION NOT NULL DEFAULT 0, updated_by TEXT NOT NULL DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE(site_id,week_no))`);
+    await q(`CREATE TABLE IF NOT EXISTS weekly_progress_history (id SERIAL PRIMARY KEY, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, week_no INT NOT NULL, value DOUBLE PRECISION NOT NULL DEFAULT 0, username TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS material_items (id SERIAL PRIMARY KEY, name TEXT UNIQUE NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await q(`CREATE TABLE IF NOT EXISTS material_matrix (id SERIAL PRIMARY KEY, item_name TEXT NOT NULL, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE(item_name,site_id))`);
+    await q(`CREATE TABLE IF NOT EXISTS doc_checklist (id SERIAL PRIMARY KEY, site_id INT NOT NULL REFERENCES sites(id) ON DELETE CASCADE, group_code TEXT NOT NULL, doc_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE(site_id,group_code,doc_name))`);
     // Seed 29 site Tahap 1 bila tabel sites kosong.
     const c = await q('SELECT COUNT(*)::int AS n FROM sites');
     if (c.rows[0].n === 0) {
@@ -403,6 +417,8 @@ function normalizeSite(s) {
     prog_persiapan: Number(s.prog_persiapan) || 0, prog_instalasi: Number(s.prog_instalasi) || 0,
     prog_pengujian: Number(s.prog_pengujian) || 0, prog_dokumentasi: Number(s.prog_dokumentasi) || 0,
     po_name: s.po_name || '', sow: s.sow || '', telegram_chat_id: s.telegram_chat_id || '',
+    area: s.area || '', personnel: s.personnel || '', target_mode: s.target_mode || 'kumulatif',
+    weekly_targets: Array.isArray(s.weekly_targets) ? s.weekly_targets : (typeof s.weekly_targets==='string' ? JSON.parse(s.weekly_targets||'[]') : []),
   };
 }
 async function getSite(id) {
@@ -775,7 +791,7 @@ actions.users = async (ctx) => {
 actions.userSave = async (ctx) => {
   const admin = requireRole(ctx.auth, ['Admin']);
   const name = cleanStr(ctx.body.name, 100);
-  const role = ROLES.includes(ctx.body.role) ? ctx.body.role : 'Viewer';
+  const roleAlias={'Super Admin':'Admin','Operator':'Lapangan'}; const role = ROLES.includes(ctx.body.role) ? ctx.body.role : (roleAlias[ctx.body.role] || 'Viewer');
   const active = ctx.body.active !== false; let siteId=null; if(ctx.body.siteName && ctx.body.siteName!=='ALL'){const sr=await q('SELECT id FROM sites WHERE name=$1',[ctx.body.siteName]); if(sr.rows.length) siteId=sr.rows[0].id;}
   if (!name) throw new ApiError(400, 'Nama wajib diisi.');
   if (toInt(ctx.body.id)) {
@@ -848,26 +864,26 @@ function checkUploadPayload(name, base64) {
   }
   return approxBytes;
 }
-async function saveDocument(user, site, category, name, mime, base64) {
+async function saveDocument(user, site, category, name, mime, base64, folderPathOpt) {
   // driveUpload melempar pesan jelas bila Drive belum dihubungkan;
   // tidak ada fallback simpan ke Vercel/Blob/database.
-  const folderPath = `MPS FSS-TIS/${category} - ${CATEGORIES[category]}/${site.name}`;
+  const folderPath = folderPathOpt ? `MPS FSS-TIS/${site.name}/${folderPathOpt}` : `MPS FSS-TIS/${category} - ${CATEGORIES[category]}/${site.name}`;
   const up = await driveUpload(name, mime, base64, folderPath);
   const size = Number(up.size) || Math.floor(base64.length * 3 / 4);
-  const r = await q(`INSERT INTO documents (site_id,category,name,mime,size,drive_file_id,drive_url,uploaded_by)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+  const r = await q(`INSERT INTO documents (site_id,category,name,mime,size,drive_file_id,drive_url,uploaded_by,folder_path)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
     [site.id, category, safeFileName(name), cleanStr(mime, 120), size,
-     cleanStr(up.fileId, 200), cleanStr(up.url, 1000), user.username]);
+     cleanStr(up.fileId, 200), cleanStr(up.url, 1000), user.username, cleanStr(folderPathOpt,500)]);
   return { id: r.rows[0].id, drive_file_id: up.fileId, drive_url: up.url, name: up.name || name, size };
 }
 actions.documentUpload = async (ctx) => {
   const user = requireRole(ctx.auth, CAN_FIELD);
-  const category = cleanStr(ctx.body.category, 1).toUpperCase();
+  const category = cleanStr(ctx.body.category, 1).toUpperCase() || 'I';
   if (!CATEGORIES[category]) throw new ApiError(400, 'Kategori dokumen harus A sampai I.');
   const site = await getSite(ctx.body.siteId);
   const name = safeFileName(ctx.body.name);
   checkUploadPayload(name, ctx.body.base64);
-  const doc = await saveDocument(user, site, category, name, ctx.body.mime, ctx.body.base64);
+  const doc = await saveDocument(user, site, category, name, ctx.body.mime, ctx.body.base64, cleanStr(ctx.body.folder_path,500));
   return { document: doc };
 };
 actions.documentDownload = async (ctx) => {
@@ -1369,7 +1385,7 @@ actions.taskSave = async (ctx) => {
   if (vals[4] && vals[5] && vals[5] < vals[4]) throw new ApiError(400, 'Tanggal rencana selesai tidak boleh sebelum mulai.');
   if (toInt(ctx.body.id)) {
     await q(`UPDATE tasks SET site_id=$2,team_id=$3,title=$4,phase=$5,planned_start=$6,planned_end=$7,
-      actual_start=$8,actual_end=$9,progress=$10,notes=$11,updated_at=now() WHERE id=$1`,
+      actual_start=$8,actual_end=$9,progress=$10,notes=$11,status=$12,updated_at=now() WHERE id=$1`,
       [toInt(ctx.body.id), ...vals]);
     return { id: toInt(ctx.body.id) };
   }
@@ -1389,6 +1405,219 @@ actions.exportTasksCsv = async (ctx) => {
     ['tugas', 'site', 'tim', 'fase', 'rencana_mulai', 'rencana_selesai', 'aktual_mulai', 'aktual_selesai', 'progres_%', 'catatan'],
     tasks.map((t) => [t.title, t.site_name || '', t.team_name || '', t.phase, t.planned_start,
       t.planned_end, t.actual_start, t.actual_end, t.progress, t.notes])) };
+};
+
+
+/* ---- duplicate menu mps-cmm (nama/data tetap FSS TIS) ---- */
+function targets16(v){const a=Array.isArray(v)?v:[];return Array.from({length:16},(_,i)=>clampPercent(a[i]));}
+actions.masterdataData = async (ctx) => {
+  requireUserRead(ctx.auth);
+  const sites = await listSites();
+  const teams = (await q('SELECT * FROM teams ORDER BY name ASC')).rows;
+  const wp = (await q('SELECT * FROM weekly_progress ORDER BY site_id, week_no')).rows;
+  const hist = (await q(`SELECT h.*, s.name AS site_name FROM weekly_progress_history h JOIN sites s ON s.id=h.site_id ORDER BY h.created_at DESC LIMIT 200`)).rows;
+  let users = [];
+  if (ctx.auth.user.role === 'Admin') users = (await actions.users(ctx)).users;
+  const targets=(await q('SELECT * FROM weekly_targets ORDER BY week_date,id')).rows.map(t=>({...t,week_date:dateStr(t.week_date),target_percent:Number(t.target_percent)}));
+  return { sites, teams, weeklyProgress: wp, history: hist, users, targets, weights: await getWeights() };
+};
+actions.siteSaveFull = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  const b = ctx.body, name = cleanStr(b.name,120);
+  if (!name) throw new ApiError(400,'Nama site wajib diisi.');
+  const vals=[name, cleanStr(b.area,80), cleanStr(b.region,80), toInt(b.team_id)||null,
+    cleanStr(b.personnel,2000), b.target_mode==='per_minggu'?'per_minggu':'kumulatif', JSON.stringify(targets16(b.weekly_targets))];
+  try{
+    if (toInt(b.id)) {
+      await q(`UPDATE sites SET name=$2,area=$3,region=$4,team_id=$5,personnel=$6,target_mode=$7,weekly_targets=$8::jsonb,updated_at=now() WHERE id=$1`,[toInt(b.id),...vals]);
+      return { site: await getSite(b.id) };
+    }
+    const mx = await q('SELECT COALESCE(MAX(sort),0)::int AS m FROM sites');
+    const r = await q(`INSERT INTO sites (name,area,region,team_id,personnel,target_mode,weekly_targets,sort) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8) RETURNING id`,[...vals,mx.rows[0].m+1]);
+    return { site: await getSite(r.rows[0].id) };
+  }catch(e){ if(String(e.message).includes('unique')||e.code==='23505') throw new ApiError(409,'Nama site sudah ada.'); throw e; }
+};
+actions.siteImportMaster = async (ctx) => {
+  requireRole(ctx.auth, CAN_MANAGE);
+  const rows = Array.isArray(ctx.body.rows)?ctx.body.rows:[];
+  if(!rows.length) throw new ApiError(400,'Tidak ada baris terbaca. Impor menerima CSV atau xlsx (sheet MASTERDATA / sheet pertama).');
+  let created=0,updated=0,skipped=0; const errors=[];
+  for(const [idx,row] of rows.entries()){
+    const get=(...ks)=>{for(const k of ks){const v=row[k]??row[k.toLowerCase()];if(v!==undefined&&String(v).trim()!=='')return String(v).trim();}return '';};
+    const name=cleanStr(get('Site','site','Nama site','nama_site','nama','name'),120);
+    if(!name){skipped++;continue;}
+    try{
+      let teamId=null; const teamName=get('Tim','tim','team');
+      if(teamName){const t=await q('SELECT id FROM teams WHERE UPPER(name)=UPPER($1)',[teamName]);
+        if(t.rows.length)teamId=t.rows[0].id;
+        else{const nt=await q('INSERT INTO teams (name) VALUES ($1) RETURNING id',[cleanStr(teamName,120)]);teamId=nt.rows[0].id;}}
+      const tg=[]; for(let w=1;w<=16;w++) tg.push(clampPercent(get('W'+w,'w'+w,'Minggu '+w)));
+      const ex=await q('SELECT id FROM sites WHERE UPPER(name)=UPPER($1)',[name]);
+      const vals=[name,cleanStr(get('Area','area'),80),cleanStr(get('Region','region','wilayah'),80),teamId,
+        cleanStr(get('Personel','personel','personnel'),2000),'kumulatif',JSON.stringify(tg)];
+      if(ex.rows.length){await q(`UPDATE sites SET area=$2,region=$3,team_id=COALESCE($4,team_id),personnel=$5,weekly_targets=$6::jsonb,updated_at=now() WHERE id=$1`,[ex.rows[0].id,vals[1],vals[2],vals[3],vals[4],vals[6]]);updated++;}
+      else{const mx=await q('SELECT COALESCE(MAX(sort),0)::int AS m FROM sites');
+        await q(`INSERT INTO sites (name,area,region,team_id,personnel,target_mode,weekly_targets,sort) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)`,[...vals,mx.rows[0].m+1]);created++;}
+    }catch(e){skipped++;if(errors.length<10)errors.push('Baris '+(idx+2)+': '+e.message);}
+  }
+  return {created,updated,skipped,errors};
+};
+actions.weeklyProgressSave = async (ctx) => {
+  const user=requireRole(ctx.auth, CAN_FIELD);
+  const changes=Array.isArray(ctx.body.changes)?ctx.body.changes:[];
+  let saved=0;
+  for(const c of changes){
+    const siteId=toInt(c.site_id), week=Math.min(16,Math.max(1,toInt(c.week_no,1))), val=clampPercent(c.actual);
+    if(!siteId) continue;
+    await q(`INSERT INTO weekly_progress (site_id,week_no,actual,updated_by,updated_at) VALUES ($1,$2,$3,$4,now())
+      ON CONFLICT (site_id,week_no) DO UPDATE SET actual=EXCLUDED.actual,updated_by=EXCLUDED.updated_by,updated_at=now()`,[siteId,week,val,user.username]);
+    await q(`INSERT INTO weekly_progress_history (site_id,week_no,value,username) VALUES ($1,$2,$3,$4)`,[siteId,week,val,user.username]);
+    saved++;
+  }
+  return {ok:true,saved};
+};
+actions.progressImport = async (ctx) => {
+  const user=requireRole(ctx.auth, CAN_FIELD);
+  const rows=Array.isArray(ctx.body.rows)?ctx.body.rows:[]; // {site, week_no, actual}
+  const sites=await listSites(); const byName={}; sites.forEach(s=>byName[s.name.toUpperCase()]=s.id);
+  let saved=0,skipped=0;
+  for(const r of rows){const id=byName[cleanStr(r.site,120).toUpperCase()]; if(!id){skipped++;continue;}
+    const week=Math.min(16,Math.max(1,toInt(r.week_no,1))), val=clampPercent(r.actual);
+    await q(`INSERT INTO weekly_progress (site_id,week_no,actual,updated_by,updated_at) VALUES ($1,$2,$3,$4,now())
+      ON CONFLICT (site_id,week_no) DO UPDATE SET actual=EXCLUDED.actual,updated_by=EXCLUDED.updated_by,updated_at=now()`,[id,week,val,user.username]);
+    await q(`INSERT INTO weekly_progress_history (site_id,week_no,value,username) VALUES ($1,$2,$3,$4)`,[id,week,val,user.username]); saved++;}
+  return {saved,skipped};
+};
+actions.userResetPassword = async (ctx) => {
+  requireRole(ctx.auth,['Admin']);
+  const id=toInt(ctx.body.id); const t=await q('SELECT username FROM users WHERE id=$1',[id]);
+  if(!t.rows.length) throw new ApiError(404,'Pengguna tidak ditemukan.');
+  if(String(ctx.body.password||'').length<6) throw new ApiError(400,'Password awal minimal 6 karakter.');
+  const err=validatePassword(ctx.body.password,t.rows[0].username); if(err) throw new ApiError(400,err);
+  const {salt,hash}=hashPassword(ctx.body.password);
+  await q('UPDATE users SET password_hash=$2,salt=$3,failed_attempts=0,locked_until=NULL,updated_at=now() WHERE id=$1',[id,hash,salt]);
+  await q('DELETE FROM sessions WHERE user_id=$1',[id]);
+  return {ok:true};
+};
+actions.filesData = async (ctx) => {
+  requireUserRead(ctx.auth);
+  const sites=await listSites();
+  const docs=(await q(`SELECT d.*,s.name AS site_name FROM documents d JOIN sites s ON s.id=d.site_id ORDER BY d.created_at DESC LIMIT 1000`)).rows;
+  const folders=(await q('SELECT * FROM doc_folders ORDER BY parent_path,name')).rows;
+  return {sites,documents:docs.map(d=>({...d,size:Number(d.size)})),folders,driveConfigured:driveConfigured(),maxFileBytes:MAX_FILE_BYTES};
+};
+actions.folderCreate = async (ctx) => {
+  const user=requireRole(ctx.auth,CAN_FIELD);
+  const site=await getSite(ctx.body.siteId); const name=cleanStr(ctx.body.name,120);
+  if(!name) throw new ApiError(400,'Nama folder wajib diisi.');
+  const r=await q(`INSERT INTO doc_folders (site_id,parent_path,name,created_by) VALUES ($1,$2,$3,$4)
+    ON CONFLICT (site_id,parent_path,name) DO NOTHING RETURNING id`,[site.id,cleanStr(ctx.body.parent_path,500),name,user.username]);
+  return {ok:true,id:r.rows.length?r.rows[0].id:null};
+};
+actions.documentsDeleteBulk = async (ctx) => {
+  requireRole(ctx.auth,CAN_MANAGE);
+  const ids=(Array.isArray(ctx.body.ids)?ctx.body.ids:[]).map(toInt).filter(Boolean);
+  let deleted=0;
+  for(const id of ids){const r=await q('SELECT * FROM documents WHERE id=$1',[id]); if(!r.rows.length)continue;
+    if(r.rows[0].drive_file_id) await driveCall({op:'delete',fileId:r.rows[0].drive_file_id});
+    await q('DELETE FROM documents WHERE id=$1',[id]); deleted++;}
+  return {ok:true,deleted};
+};
+actions.beritaAcaraData = async (ctx) => {
+  requireUserRead(ctx.auth);
+  const sites=await listSites();
+  const rows=(await q(`SELECT b.*,s.name AS site_name,d.name AS file_name FROM berita_acara b
+    LEFT JOIN sites s ON s.id=b.site_id LEFT JOIN documents d ON d.id=b.document_id ORDER BY b.ba_date DESC NULLS LAST,b.id DESC`)).rows;
+  return {sites,items:rows.map(r=>({...r,ba_date:dateStr(r.ba_date)}))};
+};
+actions.beritaAcaraSave = async (ctx) => {
+  const user=requireRole(ctx.auth,CAN_FIELD);
+  const title=cleanStr(ctx.body.title,200); if(!title) throw new ApiError(400,'Judul wajib diisi.');
+  const vals=[toInt(ctx.body.site_id)||null,title,validDateOrNull(ctx.body.ba_date),toInt(ctx.body.document_id)||null];
+  if(toInt(ctx.body.id)){await q('UPDATE berita_acara SET site_id=$2,title=$3,ba_date=$4,document_id=COALESCE($5,document_id) WHERE id=$1',[toInt(ctx.body.id),...vals]);return{id:toInt(ctx.body.id)};}
+  const r=await q(`INSERT INTO berita_acara (site_id,title,ba_date,document_id,created_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`,[...vals,user.username]);
+  return {id:r.rows[0].id};
+};
+actions.beritaAcaraDelete = async (ctx) => {
+  requireRole(ctx.auth,CAN_MANAGE);
+  await q('DELETE FROM berita_acara WHERE id=$1',[toInt(ctx.body.id)]); return {ok:true};
+};
+actions.generateDocumentTemplate = async (ctx) => {
+  const user=requireRole(ctx.auth,CAN_FIELD);
+  const b=ctx.body, site=await getSite(b.site_id);
+  const tpl=cleanStr(b.template,60)||'Surat Jalan';
+  const rows=[['Site',site.name],['Nomor',cleanStr(b.nomor,80)],['Tanggal',cleanStr(b.tanggal,20)],['Kota',cleanStr(b.kota,80)],
+    ['Nama penerima',cleanStr(b.nama_penerima,120)],['Jabatan penerima',cleanStr(b.jabatan_penerima,120)],
+    ['Nama pengirim',cleanStr(b.nama_pengirim,120)],['Jabatan pengirim',cleanStr(b.jabatan_pengirim,120)],
+    ['CCTV indoor',cleanStr(b.cctv_indoor,40)],['CCTV outdoor',cleanStr(b.cctv_outdoor,40)],
+    ['NVR',cleanStr(b.nvr,40)],['Monitor',cleanStr(b.monitor,40)]];
+  const doors=Array.isArray(b.doors)?b.doors:[];
+  const doorRows=doors.length?doors.map((d,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(cleanStr(d.nama,120))}</td><td>${escapeHtml(cleanStr(d.jenis,60))}</td><td>${escapeHtml(cleanStr(d.reader,20))}</td></tr>`).join(''):'<tr><td colspan="4">-</td></tr>';
+  const html=`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${escapeHtml(tpl)} — ${escapeHtml(site.name)}</title>
+<style>body{font-family:Arial,sans-serif;color:#17202a;margin:40px;line-height:1.55}h1{text-align:center;font-size:20px}
+table{border-collapse:collapse;width:100%;margin:14px 0}th,td{border:1px solid #999;padding:7px 9px;text-align:left;font-size:14px}th{background:#eef2f6}
+.sign{display:flex;gap:60px;margin-top:56px}.sign div{flex:1}.line{margin-top:72px;border-top:1px solid #333;padding-top:6px}
+@media print{body{margin:18mm}}</style></head><body>
+<h1>${escapeHtml(tpl.toUpperCase())}</h1><p style="text-align:center;color:#555">MPS FSS-TIS · dokumen HTML siap cetak (bukan Google Docs)</p>
+<table>${rows.map(r=>`<tr><th style="width:32%">${escapeHtml(r[0])}</th><td>${escapeHtml(r[1]||'-')}</td></tr>`).join('')}</table>
+<h2 style="font-size:16px">Data Access Control</h2>
+<table><tr><th>No</th><th>Nama pintu</th><th>Jenis akses</th><th>Jumlah reader</th></tr>${doorRows}</table>
+${cleanStr(b.catatan,2000)?`<h2 style="font-size:16px">Catatan</h2><p>${escapeHtml(cleanStr(b.catatan,2000)).replace(/\n/g,'<br>')}</p>`:''}
+<p>Dibuat otomatis dari aplikasi MPS FSS-TIS oleh ${escapeHtml(user.name)}. Periksa kembali sebelum ditandatangani.</p>
+<div class="sign"><div>Pengirim<div class="line">${escapeHtml(cleanStr(b.nama_pengirim,120)||'( nama & tanda tangan )')}</div></div>
+<div>Penerima<div class="line">${escapeHtml(cleanStr(b.nama_penerima,120)||'( nama & tanda tangan )')}</div></div></div>
+</body></html>`;
+  const date=validDateOrNull(b.tanggal)||new Date().toISOString().slice(0,10);
+  const fileName=`${tpl.replace(/\s+/g,'-')}-${site.name.replace(/\s+/g,'-')}-${date}.html`;
+  const doc=await saveDocument(user,site,'D',fileName,'text/html',Buffer.from(html,'utf8').toString('base64'),'3. Pasca Pelaksanaan/Berita Acara');
+  return {document:doc};
+};
+actions.materialMatrix = async (ctx) => {
+  requireUserRead(ctx.auth);
+  await q(`INSERT INTO material_items (name) SELECT DISTINCT name FROM materials ON CONFLICT (name) DO NOTHING`);
+  const sites=await listSites();
+  const items=(await q('SELECT name FROM material_items ORDER BY name')).rows.map(r=>r.name);
+  const cells=(await q('SELECT item_name,site_id,status FROM material_matrix')).rows;
+  return {sites,items,cells};
+};
+actions.materialItemAdd = async (ctx) => {
+  requireRole(ctx.auth,CAN_FIELD);
+  const name=cleanStr(ctx.body.name,160); if(!name) throw new ApiError(400,'Nama item wajib diisi.');
+  await q('INSERT INTO material_items (name) VALUES ($1) ON CONFLICT (name) DO NOTHING',[name]);
+  return {ok:true};
+};
+actions.materialCellSave = async (ctx) => {
+  const user=requireRole(ctx.auth,CAN_FIELD);
+  const cells=Array.isArray(ctx.body.cells)?ctx.body.cells:[];
+  const ok=['OK','OTW','PRS','','-'];
+  let saved=0;
+  for(const c of cells){const st=ok.includes(c.status)?c.status:'';
+    await q(`INSERT INTO material_matrix (item_name,site_id,status,updated_by,updated_at) VALUES ($1,$2,$3,$4,now())
+      ON CONFLICT (item_name,site_id) DO UPDATE SET status=EXCLUDED.status,updated_by=EXCLUDED.updated_by,updated_at=now()`,
+      [cleanStr(c.item_name,160),toInt(c.site_id),st,user.username]); saved++;}
+  return {ok:true,saved};
+};
+actions.docChecklistData = async (ctx) => {
+  requireUserRead(ctx.auth);
+  const sites=await listSites();
+  const cells=(await q('SELECT site_id,group_code,doc_name,status FROM doc_checklist')).rows;
+  return {sites,cells};
+};
+actions.docChecklistSave = async (ctx) => {
+  const user=requireRole(ctx.auth,CAN_FIELD);
+  const ok=['OK','PRS','','-']; const st=ok.includes(ctx.body.status)?ctx.body.status:'';
+  // Hanya status yang disimpan. Nilai sensitif (password/PIN/dll) tidak pernah diterima/dicatat.
+  await q(`INSERT INTO doc_checklist (site_id,group_code,doc_name,status,updated_by,updated_at) VALUES ($1,$2,$3,$4,$5,now())
+    ON CONFLICT (site_id,group_code,doc_name) DO UPDATE SET status=EXCLUDED.status,updated_by=EXCLUDED.updated_by,updated_at=now()`,
+    [toInt(ctx.body.site_id),cleanStr(ctx.body.group_code,2),cleanStr(ctx.body.doc_name,160),st,user.username]);
+  return {ok:true};
+};
+actions.timeplanData = async (ctx) => {
+  requireUserRead(ctx.auth);
+  const sites=await listSites();
+  const teams=(await q('SELECT * FROM teams ORDER BY name')).rows;
+  const {tasks}=await actions.tasks(ctx);
+  return {sites,teams,tasks};
 };
 
 /* ---------------- handler ---------------- */
