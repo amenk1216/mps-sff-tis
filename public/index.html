@@ -898,15 +898,17 @@ function mdUsersHtml(data){
       '<div><label>Peran</label><select name="role">'+
       [['Admin','Super Admin'],['PM','Admin'],['Lapangan','Operator'],['Viewer','Viewer']].map(function(r){
         return '<option value="'+r[0]+'"'+(eu.role===r[0]?' selected':'')+'>'+r[1]+'</option>';}).join('')+'</select></div>'+
+      '<div><label>Site PIC (Operator hanya lihat site ini)</label><select name="siteName"><option value="ALL"'+(!eu.site_name||eu.site_name==='ALL'?' selected':'')+'>— Semua site (ALL) —</option>'+
+      (data.sites||[]).map(function(s){return '<option value="'+esc(s.name)+'"'+(eu.site_name===s.name?' selected':'')+'>'+esc(s.name)+'</option>';}).join('')+'</select></div>'+
       '<div><label>Password awal (min. 6 karakter)'+(eu.id?' — kosongkan bila tidak diganti':'')+'</label>'+
       '<input name="password" type="password" '+(eu.id?'':'required ')+'minlength="6" autocomplete="new-password"></div></div>'+
       '<button class="btn small">'+(eu.id?'Simpan perubahan pengguna':'Tambah pengguna')+'</button> '+
       '<button type="button" class="btn secondary small" onclick="App.cancelUserForm()">Batal</button></form>';
   }
-  h+='<div class="table-wrap" style="margin-top:12px"><table><tr><th>Username</th><th>Nama</th><th>Peran</th><th>Aksi</th></tr>';
+  h+='<div class="table-wrap" style="margin-top:12px"><table><tr><th>Username</th><th>Nama</th><th>Peran</th><th>Site PIC</th><th>Aksi</th></tr>';
   (data.users||[]).forEach(function(u){
     var self=state.user&&u.id===state.user.id;
-    h+='<tr><td><strong>'+esc(u.username)+'</strong></td><td>'+esc(u.name)+'</td><td>'+esc(roleLabel(u.role))+'</td><td class="flex">'+
+    h+='<tr><td><strong>'+esc(u.username)+'</strong></td><td>'+esc(u.name)+'</td><td>'+esc(roleLabel(u.role))+'</td><td>'+esc(u.site_name||'ALL')+'</td><td class="flex">'+
       '<button class="btn secondary small" onclick="App.editUser('+u.id+')">Ubah</button>'+
       (self?'':'<button class="btn secondary small" onclick="App.resetUserPassword('+u.id+')">Reset password</button>'+
       '<button class="btn danger small" onclick="App.deleteUser('+u.id+')">Hapus</button>')+'</td></tr>';
@@ -981,7 +983,7 @@ function bindMasterdata(data){
   bind('user-form',function(f){
     var eu=state.editing.user||{};
     api('userSave',{id:eu.id||'',username:f.get('username'),name:f.get('name'),role:f.get('role'),
-      password:f.get('password')||'',active:true,siteName:eu.site_name||'ALL'})
+      password:f.get('password')||'',active:true,siteName:f.get('siteName')||'ALL'})
       .then(function(){state.editing.user=null;state.showUserForm=false;toast('Pengguna tersimpan.');App.go('masterdata');})
       .catch(function(e){toast(e.message);});
   });
