@@ -212,6 +212,28 @@ function teamOptions(selected){
   });
   return h;
 }
+// Cakupan kode presentasi: semua site / region tertentu / site tertentu.
+function presScopeOptions(){
+  var regions=[];(state.sites||[]).forEach(function(x){if(x.region&&regions.indexOf(x.region)<0)regions.push(x.region);});
+  var h='<option value="">Semua site</option>';
+  if(regions.length)h+='<optgroup label="Region / area tertentu">'+regions.map(function(r){
+    return '<option value="region:'+esc(r)+'">Region '+esc(r)+'</option>';}).join('')+'</optgroup>';
+  if((state.sites||[]).length)h+='<optgroup label="Site tertentu">'+state.sites.map(function(x){
+    return '<option value="site:'+x.id+'">'+esc(x.sort+'. '+x.name+' ('+x.region+')')+'</option>';}).join('')+'</optgroup>';
+  return h;
+}
+function presScopePayload(v){
+  v=String(v||'');
+  if(v.indexOf('site:')===0)return {siteId:v.slice(5)};
+  if(v.indexOf('region:')===0)return {region:v.slice(7)};
+  return {};
+}
+function presScopeLabel(p){
+  if(!p)return 'Semua site';
+  if(p.site_id)return p.site_name||('Site #'+p.site_id);
+  if(p.region)return 'Region '+p.region;
+  return 'Semua site';
+}
 
 /* ================= autentikasi ================= */
 function renderAuth(error){
@@ -273,7 +295,7 @@ function renderShell(content){
   var h='<header class="top"><div><h1>MPS FSS-TIS</h1>'+
     '<div class="sub">Manajemen Proyek FSS TIS — Tahap 1</div></div><div class="userbox">';
   if(state.presentation){
-    h+='<span class="badge amber">Mode presentasi (read-only)</span>'+
+    h+='<span class="badge amber">Mode presentasi (read-only)'+(state.presScope&&(state.presScope.site_id||state.presScope.region)?' · '+esc(presScopeLabel(state.presScope)):'')+'</span>'+
        '<button class="btn secondary small" onclick="App.logout()">Keluar</button>';
   } else if(state.user){
     if(state.user.role==='Lapangan'&&state.user.siteName&&state.user.siteName!=='ALL')
@@ -745,6 +767,7 @@ function renderDashboard(){
     }
     h+='<form id="pres-create"><div class="form-grid">'+
       '<div><label>Label</label><input name="label" placeholder="mis. Rapat mingguan"></div>'+
+      '<div><label>Cakupan</label><select name="scope">'+presScopeOptions()+'</select></div>'+
       '<div><label>Berlaku (jam)</label><input name="hours" type="number" min="1" max="720" value="24"></div></div>'+
       '<button class="btn small">Buat kode presentasi</button></form><div id="pres-list" style="margin-top:12px"></div></div>';
   }
@@ -763,16 +786,16 @@ function renderDashboard(){
       .catch(function(e){toast(e.message);});});
   var pf=$('pres-create');
   if(pf){pf.addEventListener('submit',function(ev){ev.preventDefault();var f=new FormData(pf);
-      api('presentationCreate',{label:f.get('label'),hours:f.get('hours')})
+      api('presentationCreate',Object.assign({label:f.get('label'),hours:f.get('hours')},presScopePayload(f.get('scope'))))
         .then(function(r){state.lastPresentationCode=r.code;toast('Kode presentasi dibuat.');App.go('dashboard');})
         .catch(function(e){toast(e.message);});});
     api('presentationList').then(function(r){
       var el=$('pres-list');if(!el)return;
       if(!r.presentations.length){el.innerHTML='<p class="muted">Belum ada kode presentasi.</p>';return;}
-      var t='<div class="table-wrap"><table><tr><th>Label</th><th>Dibuat</th><th>Kedaluwarsa</th><th>Status</th><th></th></tr>';
+      var t='<div class="table-wrap"><table><tr><th>Label</th><th>Cakupan</th><th>Dibuat</th><th>Kedaluwarsa</th><th>Status</th><th></th></tr>';
       r.presentations.forEach(function(p){
         var expired=new Date(p.expires_at)<new Date();
-        t+='<tr><td>'+esc(p.label||'-')+'</td><td>'+fmtDateTime(p.created_at)+' · '+esc(p.created_by)+
+        t+='<tr><td>'+esc(p.label||'-')+'</td><td>'+esc(presScopeLabel(p))+'</td><td>'+fmtDateTime(p.created_at)+' · '+esc(p.created_by)+
           '</td><td>'+fmtDateTime(p.expires_at)+'</td><td><span class="badge '+
           (p.active&&!expired?'green':'grey')+'">'+(!p.active?'Dinonaktifkan':expired?'Kedaluwarsa':'Aktif')+'</span></td>'+
           '<td>'+(p.active?'<button class="btn danger small" onclick="App.deactivatePres('+p.id+')">Nonaktifkan</button>':'')+'</td></tr>';
@@ -1465,6 +1488,7 @@ var App={
           // Simpan daftar site lengkap dari muatan tanpa filter, supaya dropdown
           // Filter site tetap berisi semua lokasi (termasuk mode presentasi).
           if(!state.dashRegion&&!state.dashSite)state.sites=d.sites;
+          state.presScope=d.presentationScope||null;
           renderDashboard();
         });
     } else if(view==='masterdata'||view==='mon-progres'){
@@ -1514,7 +1538,7 @@ var App={
   },
   logout:function(){
     api('logout').catch(function(){}).then(function(){
-      state.user=null;state.presentation=false;state.lastPresentationCode='';state.presLink='';
+      state.user=null;state.presentation=false;state.presScope=null;state.lastPresentationCode='';state.presLink='';
       history.replaceState(null,'',location.pathname);
       api('bootstrap').then(function(b){state.boot=b;renderAuth();});
     });
@@ -1531,7 +1555,8 @@ var App={
       '<p><button class="btn small">Simpan password baru</button></p></form>'+
       '<h3>Link presentasi</h3>'+
       '<p class="muted">Demi keamanan link presentasi memakai kode dan berlaku 24 jam, bukan link publik tanpa masa berlaku. Penerima hanya melihat Dashboard read-only.</p>'+
-      '<label>Link presentasi berkode</label><input id="pres-link" readonly value="'+esc(state.presLink||'')+'" placeholder="Klik Buat ulang link untuk membuat link baru">'+
+      '<label>Cakupan link</label><select id="pres-scope">'+presScopeOptions()+'</select>'+
+      '<label style="margin-top:10px">Link presentasi berkode</label><input id="pres-link" readonly value="'+esc(state.presLink||'')+'" placeholder="Klik Buat ulang link untuk membuat link baru">'+
       '<p class="flex"><button class="btn secondary small" onclick="App.copyPresLink()">Salin link</button>'+
       '<button class="btn small" onclick="App.regenPresLink()">Buat ulang link</button>'+
       '<span class="spacer"></span><button class="btn secondary" onclick="App.closeModal()">Tutup</button></p>';
@@ -1543,7 +1568,7 @@ var App={
         .catch(function(e){toast(e.message);});});
   },
   regenPresLink:function(){
-    api('presentationCreate',{label:'Akun saya',hours:24}).then(function(r){
+    api('presentationCreate',Object.assign({label:'Akun saya',hours:24},presScopePayload(($('pres-scope')||{}).value))).then(function(r){
       state.presLink=location.origin+location.pathname+'?present='+r.code;
       var el=$('pres-link'); if(el)el.value=state.presLink;
       toast('Link presentasi baru dibuat, berlaku 24 jam.');
