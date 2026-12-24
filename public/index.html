@@ -662,13 +662,13 @@ function renderDashboard(){
     });
   } else h+='<p class="muted">Belum ada dokumentasi foto. Upload foto lewat menu Dokumen kategori G — Foto Instalasi.</p>';
   h+='</div></div>';
-  h+='<div class="card"><h2>Daftar site per region</h2>';
+  h+='<div class="card"><h2>Daftar site per region</h2><p class="muted">Klik kartu site untuk memfilter dashboard ke lokasi itu. Kembalikan lewat Filter site: Semua site.</p>';
   var byRegion={};
   d.sites.forEach(function(s){(byRegion[s.region]=byRegion[s.region]||[]).push(s);});
   Object.keys(byRegion).forEach(function(region){
     h+='<h3>'+esc(region)+'</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">';
     byRegion[region].forEach(function(s){
-      h+='<div class="site-card" style="border:1px solid var(--line);border-radius:10px;padding:10px">'+
+      h+='<div class="site-card" title="Klik untuk filter dashboard ke site ini" onclick="App.dashPickSite('+s.id+')" style="border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer">'+
         '<strong>'+s.sort+'. '+esc(s.name)+'</strong> <span class="badge grey">TREG '+esc(s.treg)+'</span>'+
         '<div class="muted">'+esc(s.team_name||'Tim belum ditentukan')+' · BOQ '+s.boq_indoor+'/'+s.boq_outdoor+'/'+s.boq_acs+'</div>'+
         '<div class="flex" style="margin-top:6px"><div class="bar" style="flex:1"><i style="width:'+Math.min(100,s.weighted)+'%"></i></div>'+
@@ -1444,6 +1444,9 @@ function refreshSites(){
 }
 function enterApp(){
   loading();
+  // Mode presentasi hanya boleh dashboard: jangan panggil sites/teams (ditolak server),
+  // daftar site untuk filter diambil dari respons dashboard pertama.
+  if(state.presentation){App.go('dashboard');return;}
   refreshSites().then(function(){App.go(state.view||'dashboard');})
     .catch(function(e){showError(e);});
 }
@@ -1457,7 +1460,13 @@ var App={
     var p;
     if(view==='dashboard'){
       p=api('dashboard',{region:state.dashRegion,siteId:state.dashSite})
-        .then(function(d){state.dash=d;renderDashboard();});
+        .then(function(d){
+          state.dash=d;
+          // Simpan daftar site lengkap dari muatan tanpa filter, supaya dropdown
+          // Filter site tetap berisi semua lokasi (termasuk mode presentasi).
+          if(!state.dashRegion&&!state.dashSite)state.sites=d.sites;
+          renderDashboard();
+        });
     } else if(view==='masterdata'||view==='mon-progres'){
       p=api('masterdataData').then(function(d){
         if(view==='masterdata')renderMasterdata(d);else renderMonProgres(d);});
@@ -1548,7 +1557,17 @@ var App={
   },
   changePassword:function(){App.akunSaya();},
   closeModal:function(){$('modal').style.display='none';$('modal-box').innerHTML='';},
-  dashFilter:function(){state.dashRegion=$('f-region').value;state.dashSite=$('f-site').value;App.go('dashboard');},
+  dashFilter:function(){
+    state.dashRegion=$('f-region').value;state.dashSite=$('f-site').value;
+    // Pilih site = ikut region site itu, supaya hasil tidak kosong karena region lain.
+    if(state.dashSite){var s=findById(state.sites,state.dashSite);if(s)state.dashRegion=s.region;}
+    App.go('dashboard');
+  },
+  dashPickSite:function(id){
+    var s=findById(state.sites,id)||findById(state.dash?state.dash.sites:[],id);
+    state.dashSite=String(id);state.dashRegion=s?s.region:'';
+    App.go('dashboard');window.scrollTo(0,0);
+  },
   deleteSnapshot:function(id){if(confirm('Hapus snapshot ini?'))
     api('snapshotDelete',{id:id}).then(function(){App.go('dashboard');}).catch(function(e){toast(e.message);});},
   deleteNote:function(id){if(confirm('Hapus catatan ini?'))
