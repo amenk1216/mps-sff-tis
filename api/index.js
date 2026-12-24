@@ -1772,19 +1772,40 @@ async function telegramGroupChatId() {
   } catch (e) { /* grup belum ditemukan */ }
   return null;
 }
+async function fetchPrayerCity(city, y, m, d) {
+  const url = 'https://api.aladhan.com/v1/timingsByCity/' + d + '-' + m + '-' + y +
+    '?city=' + encodeURIComponent(city) + '&country=Indonesia&method=20';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      const resp = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (resp.status === 429) { await new Promise((r) => setTimeout(r, 1500 * (attempt + 1))); continue; }
+      const j = await resp.json();
+      if (j && j.data && j.data.timings) return j.data.timings;
+    } catch (e) { /* coba lagi di bawah */ }
+    await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+  }
+  return null;
+}
 async function prayerSchedule(dateStr) {
   const key = 'prayer_schedule_' + dateStr;
   const cached = await q('SELECT value FROM settings WHERE key=$1', [key]);
-  if (cached.rows.length) return cached.rows[0].value;
+  let out = {};
+  if (cached.rows.length && cached.rows[0].value && typeof cached.rows[0].value === 'object') {
+    out = cached.rows[0].value;
+  }
+  const missing = PRAYER_CITIES.map(([city]) => city).filter((city) => !out[city]);
+  if (!missing.length) return out;
+  // Cache tidak lengkap bukan final: lengkapi kota yang kurang pada tick ini.
+  // Ambil paralel terbatas 6 kota sekaligus supaya tidak kena rate limit
+  // dan tidak timeout seperti ambil berurutan 24 kota.
   const [y, m, d] = dateStr.split('-');
-  const out = {};
-  for (const [city] of PRAYER_CITIES) {
-    try {
-      const url = 'https://api.aladhan.com/v1/timingsByCity/' + d + '-' + m + '-' + y +
-        '?city=' + encodeURIComponent(city) + '&country=Indonesia&method=20';
-      const j = await (await fetch(url)).json();
-      if (j && j.data && j.data.timings) out[city] = j.data.timings;
-    } catch (e) { /* kota ini dilewati hari ini */ }
+  for (let i = 0; i < missing.length; i += 6) {
+    const batch = missing.slice(i, i + 6);
+    const results = await Promise.all(batch.map((city) => fetchPrayerCity(city, y, m, d)));
+    batch.forEach((city, idx) => { if (results[idx]) out[city] = results[idx]; });
   }
   if (Object.keys(out).length) {
     await q(`INSERT INTO settings (key,value) VALUES ($1,$2::jsonb)
