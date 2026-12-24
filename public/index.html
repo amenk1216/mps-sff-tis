@@ -276,6 +276,8 @@ function renderShell(content){
     h+='<span class="badge amber">Mode presentasi (read-only)</span>'+
        '<button class="btn secondary small" onclick="App.logout()">Keluar</button>';
   } else if(state.user){
+    if(state.user.role==='Lapangan'&&state.user.siteName&&state.user.siteName!=='ALL')
+      h+='<span class="badge green">Site: '+esc(state.user.siteName)+'</span>';
     h+='<button class="btn secondary small" onclick="App.akunSaya()">Presentasi</button>'+
        '<button class="btn secondary small" onclick="App.akunSaya()">Akun '+esc(roleLabel(state.user.role))+'</button>'+
        '<button class="btn secondary small" onclick="App.logout()">Keluar</button>';
