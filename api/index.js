@@ -8,7 +8,7 @@
 const crypto = require('crypto');
 const { neon } = require('@neondatabase/serverless');
 
-const DRIVE_NOT_CONNECTED = 'Penyimpanan Google Drive belum dihubungkan administrator';
+const DRIVE_NOT_CONNECTED = 'Penyimpanan berkas belum dihubungkan';
 const MAX_FILE_BYTES = Math.floor(3.5 * 1024 * 1024); // batas body Vercel ~4,5 MB; base64 mengembang ~33%
 const SESSION_IDLE_MS = 8 * 60 * 60 * 1000;
 const ROLES = ['Admin', 'PM', 'Lapangan', 'Viewer'];
@@ -17,6 +17,8 @@ const CATEGORIES = {
   E: 'Data List', F: 'Layout ABD', G: 'Foto Instalasi', H: 'Pengujian & Commissioning',
   I: 'Serah Terima & Lainnya',
 };
+/* Jumlah dokumen checklist A-G per site (samakan dengan DOC_GROUPS di index.html: 3+8+22+10+10+10+13). */
+const DOC_CHECKLIST_PER_SITE = 76;
 const MATERIAL_STATUSES = ['Belum datang', 'Dalam pengiriman', 'Tiba di site', 'Terpasang', 'Teruji'];
 const MATERIAL_CATEGORIES = ['CCTV', 'ACS', 'Lainnya'];
 const DEFAULT_WEIGHTS = { persiapan: 60, instalasi: 20, pengujian: 16, dokumentasi: 4 };
@@ -408,15 +410,15 @@ async function driveCall(payload) {
       redirect: 'follow',
     });
   } catch (_) {
-    throw new ApiError(502, 'Gagal menghubungi penyimpanan Google Drive. Coba lagi beberapa saat.');
+    throw new ApiError(502, 'Gagal menghubungi penyimpanan berkas. Coba lagi beberapa saat.');
   }
   const text = await resp.text();
   let data;
   try { data = JSON.parse(text); } catch (_) {
-    throw new ApiError(502, 'Penyimpanan Google Drive memberi respons tidak dikenal. Periksa pemasangan Apps Script.');
+    throw new ApiError(502, 'Penyimpanan berkas memberi respons tidak dikenal. Hubungi administrator.');
   }
   if (!resp.ok || data.error) {
-    throw new ApiError(502, 'Penyimpanan Google Drive menolak permintaan: ' + cleanStr(data.error || resp.status, 200));
+    throw new ApiError(502, 'Penyimpanan berkas menolak permintaan: ' + cleanStr(data.error || resp.status, 200));
   }
   return data;
 }
@@ -425,30 +427,44 @@ async function driveUpload(name, mime, base64, folderPath) {
 }
 
 /* ---------------- data bersama ---------------- */
+/* Field sensitif site (alamat, PO, SOW, chat Telegram, personel) hanya untuk
+   Admin/PM. Sesi presentasi, Viewer, dan Operator/Lapangan tidak menerimanya
+   sama sekali di respons API, bukan sekadar disembunyikan di tampilan. */
+const SITE_SENSITIVE_FIELDS = ['address', 'po_name', 'sow', 'telegram_chat_id', 'personnel'];
+function canSeeSiteSensitive(auth) {
+  return Boolean(auth && auth.kind === 'user' && CAN_MANAGE.includes(auth.user.role));
+}
 async function listSites(auth) {
   const r = await q(`SELECT s.*, t.name AS team_name FROM sites s
     LEFT JOIN teams t ON t.id = s.team_id ORDER BY s.sort ASC, s.name ASC`);
-  return filterSitesScope(auth, r.rows.map(normalizeSite));
+  return filterSitesScope(auth, r.rows.map((row) => normalizeSite(row, auth)));
 }
-function normalizeSite(s) {
-  return {
+function normalizeSite(s, auth) {
+  const out = {
     id: s.id, code: s.code || '', name: s.name, region: s.region, treg: s.treg,
-    address: s.address || '', lat: s.lat == null ? null : Number(s.lat),
+    lat: s.lat == null ? null : Number(s.lat),
     lng: s.lng == null ? null : Number(s.lng),
     boq_indoor: toInt(s.boq_indoor), boq_outdoor: toInt(s.boq_outdoor), boq_acs: toInt(s.boq_acs),
     team_id: s.team_id || null, team_name: s.team_name || '', sort: toInt(s.sort, 999),
     prog_persiapan: Number(s.prog_persiapan) || 0, prog_instalasi: Number(s.prog_instalasi) || 0,
     prog_pengujian: Number(s.prog_pengujian) || 0, prog_dokumentasi: Number(s.prog_dokumentasi) || 0,
-    po_name: s.po_name || '', sow: s.sow || '', telegram_chat_id: s.telegram_chat_id || '',
-    area: s.area || '', personnel: s.personnel || '', target_mode: s.target_mode || 'kumulatif',
+    area: s.area || '', target_mode: s.target_mode || 'kumulatif',
     weekly_targets: Array.isArray(s.weekly_targets) ? s.weekly_targets : (typeof s.weekly_targets==='string' ? JSON.parse(s.weekly_targets||'[]') : []),
   };
+  if (canSeeSiteSensitive(auth)) {
+    out.address = s.address || '';
+    out.po_name = s.po_name || '';
+    out.sow = s.sow || '';
+    out.telegram_chat_id = s.telegram_chat_id || '';
+    out.personnel = s.personnel || '';
+  }
+  return out;
 }
-async function getSite(id) {
+async function getSite(id, auth) {
   const r = await q(`SELECT s.*, t.name AS team_name FROM sites s
     LEFT JOIN teams t ON t.id = s.team_id WHERE s.id=$1`, [toInt(id)]);
   if (!r.rows.length) throw new ApiError(404, 'Site tidak ditemukan.');
-  return normalizeSite(r.rows[0]);
+  return normalizeSite(r.rows[0], auth);
 }
 function dateStr(v) {
   if (!v) return '';
@@ -555,16 +571,48 @@ actions.dashboard = async (ctx) => {
   const allRegions = [...new Set(sites.map((s) => s.region).filter(Boolean))];
   if (region) sites = sites.filter((s) => s.region === region);
   if (siteId) sites = sites.filter((s) => s.id === siteId);
-  sites = sites.map((s) => ({ ...s, weighted: weightedProgress(s, weights) }));
   const ids = sites.map((s) => s.id);
+  /* KPI nyambung menu duplicate, fallback data lama/simulasi:
+     - Progres site: aktual weekly_progress minggu terakhir bila ada barisnya,
+       selain itu weightedProgress prog_* lama.
+     - Material: bila ada baris material_matrix untuk site terfilter,
+       terpasang = sel OK, rencana = (jumlah material_items x jumlah site)
+       dikurangi sel '-' (tidak dibutuhkan); selain itu materials lama.
+     - Dokumen: bila ada baris doc_checklist, terisi = sel OK,
+       total = (76 dokumen A-G x jumlah site) dikurangi sel '-';
+       selain itu slot kategori dokumen A-I lama. */
+  const weeklyLatest = {};
+  if (ids.length) {
+    const wp = await q(`SELECT DISTINCT ON (site_id) site_id, actual FROM weekly_progress
+      WHERE site_id = ANY($1::int[]) ORDER BY site_id, week_no DESC`, [ids]);
+    wp.rows.forEach((row) => { weeklyLatest[row.site_id] = clampPercent(row.actual); });
+  }
+  sites = sites.map((s) => ({
+    ...s,
+    weighted: Object.prototype.hasOwnProperty.call(weeklyLatest, s.id)
+      ? weeklyLatest[s.id] : weightedProgress(s, weights),
+    progress_source: Object.prototype.hasOwnProperty.call(weeklyLatest, s.id) ? 'mingguan' : 'tahap',
+  }));
   const overall = sites.length
     ? Math.round((sites.reduce((a, s) => a + s.weighted, 0) / sites.length) * 100) / 100 : 0;
 
-  let matPlanned = 0, matInstalled = 0;
+  let matPlanned = 0, matInstalled = 0, materialSource = 'lama';
   if (ids.length) {
-    const m = await q(`SELECT COALESCE(SUM(qty_planned),0)::int AS planned,
-      COALESCE(SUM(qty_installed),0)::int AS installed FROM materials WHERE site_id = ANY($1::int[])`, [ids]);
-    matPlanned = m.rows[0].planned; matInstalled = m.rows[0].installed;
+    const mm = await q(`SELECT COUNT(*)::int AS cells,
+      COUNT(*) FILTER (WHERE status='OK')::int AS ok,
+      COUNT(*) FILTER (WHERE status='-')::int AS na
+      FROM material_matrix WHERE site_id = ANY($1::int[])`, [ids]);
+    if (mm.rows[0].cells > 0) {
+      const itemCount = (await q('SELECT COUNT(*)::int AS n FROM material_items')).rows[0].n;
+      materialSource = 'matrix';
+      matInstalled = mm.rows[0].ok;
+      matPlanned = Math.max(matInstalled,
+        (itemCount > 0 ? itemCount * sites.length : mm.rows[0].cells) - mm.rows[0].na);
+    } else {
+      const m = await q(`SELECT COALESCE(SUM(qty_planned),0)::int AS planned,
+        COALESCE(SUM(qty_installed),0)::int AS installed FROM materials WHERE site_id = ANY($1::int[])`, [ids]);
+      matPlanned = m.rows[0].planned; matInstalled = m.rows[0].installed;
+    }
   }
   let docFilled = 0;
   const matrix = {};
@@ -577,7 +625,19 @@ actions.dashboard = async (ctx) => {
       docFilled++;
     });
   }
-  const docPercent = sites.length ? Math.round((docFilled / (sites.length * 9)) * 10000) / 100 : 0;
+  let docTotal = sites.length * 9, docSource = 'lama';
+  if (ids.length) {
+    const dc = await q(`SELECT COUNT(*)::int AS cells,
+      COUNT(*) FILTER (WHERE status='OK')::int AS ok,
+      COUNT(*) FILTER (WHERE status='-')::int AS na
+      FROM doc_checklist WHERE site_id = ANY($1::int[])`, [ids]);
+    if (dc.rows[0].cells > 0) {
+      docSource = 'checklist';
+      docFilled = dc.rows[0].ok;
+      docTotal = Math.max(docFilled, DOC_CHECKLIST_PER_SITE * sites.length - dc.rows[0].na);
+    }
+  }
+  const docPercent = docTotal ? Math.round((docFilled / docTotal) * 10000) / 100 : 0;
 
   const byRegion = {};
   sites.forEach((s) => {
@@ -613,7 +673,7 @@ actions.dashboard = async (ctx) => {
     kpi: {
       totalSites: sites.length, overallProgress: overall,
       materialPlanned: matPlanned, materialInstalled: matInstalled,
-      docPercent, docFilled, docTotal: sites.length * 9,
+      docPercent, docFilled, docTotal, materialSource, docSource,
     },
     targets: targets.rows.map((t) => ({ ...t, week_date: dateStr(t.week_date), target_percent: Number(t.target_percent) })),
     snapshots: snaps.rows.map((t) => ({
@@ -649,7 +709,7 @@ actions.siteCreate = async (ctx) => {
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
       [f.code, f.name, f.region, f.treg, f.address, f.lat, f.lng, f.boq_indoor, f.boq_outdoor, f.boq_acs, f.team_id, f.sort,
        cleanStr(ctx.body.po_name, 200), cleanStr(ctx.body.sow, 500), cleanStr(ctx.body.telegram_chat_id, 60)]);
-    return { site: await getSite(r.rows[0].id) };
+    return { site: await getSite(r.rows[0].id, ctx.auth) };
   } catch (e) {
     if (String(e.message).includes('unique') || e.code === '23505') throw new ApiError(409, 'Nama site sudah ada.');
     throw e;
@@ -668,13 +728,22 @@ actions.siteUpdate = async (ctx) => {
     if (String(e.message).includes('unique') || e.code === '23505') throw new ApiError(409, 'Nama site sudah ada.');
     throw e;
   }
-  return { site: await getSite(id) };
+  return { site: await getSite(id, ctx.auth) };
 };
 actions.siteDelete = async (ctx) => {
   requireRole(ctx.auth, ['Admin']);
-  await getSite(ctx.body.id);
-  await q('DELETE FROM sites WHERE id=$1', [toInt(ctx.body.id)]);
-  return { ok: true, note: 'Metadata site terhapus. Berkas di Google Drive tidak ikut dihapus.' };
+  const site = await getSite(ctx.body.id, ctx.auth);
+  // Jangan hapus site yang masih menjadi cakupan user/kode presentasi:
+  // ON DELETE SET NULL akan diam-diam memperluas cakupan mereka jadi semua site.
+  const scopedUsers = await q('SELECT COUNT(*)::int AS n FROM users WHERE site_id=$1', [site.id]);
+  const scopedCodes = await q('SELECT COUNT(*)::int AS n FROM presentation_codes WHERE site_id=$1', [site.id]);
+  if (scopedUsers.rows[0].n > 0 || scopedCodes.rows[0].n > 0) {
+    throw new ApiError(409, 'Site ' + site.name + ' tidak dapat dihapus karena masih dipakai cakupan '
+      + scopedUsers.rows[0].n + ' pengguna dan ' + scopedCodes.rows[0].n
+      + ' kode presentasi. Pindahkan cakupan pengguna/kode itu ke site lain atau ALL terlebih dahulu, supaya akses mereka tidak diam-diam melebar ke semua site.');
+  }
+  await q('DELETE FROM sites WHERE id=$1', [site.id]);
+  return { ok: true, note: 'Metadata site terhapus. Berkas tidak ikut dihapus.' };
 };
 actions.siteImportCsv = async (ctx) => {
   requireRole(ctx.auth, CAN_MANAGE);
@@ -829,7 +898,15 @@ actions.userSave = async (ctx) => {
   const admin = requireRole(ctx.auth, ['Admin']);
   const name = cleanStr(ctx.body.name, 100);
   const roleAlias={'Super Admin':'Admin','Operator':'Lapangan'}; const role = ROLES.includes(ctx.body.role) ? ctx.body.role : (roleAlias[ctx.body.role] || 'Viewer');
-  const active = ctx.body.active !== false; let siteId=null; if(ctx.body.siteName && ctx.body.siteName!=='ALL'){const sr=await q('SELECT id FROM sites WHERE name=$1',[ctx.body.siteName]); if(sr.rows.length) siteId=sr.rows[0].id;}
+  const active = ctx.body.active !== false; let siteId=null;
+  if (ctx.body.siteName && ctx.body.siteName !== 'ALL') {
+    const sr = await q('SELECT id FROM sites WHERE name=$1', [ctx.body.siteName]);
+    if (!sr.rows.length) {
+      throw new ApiError(400, 'Site PIC "' + cleanStr(ctx.body.siteName, 120)
+        + '" tidak ditemukan. Pilih site yang ada dari daftar, atau ALL bila memang akses semua site.');
+    }
+    siteId = sr.rows[0].id;
+  }
   if (!name) throw new ApiError(400, 'Nama wajib diisi.');
   if (toInt(ctx.body.id)) {
     const id = toInt(ctx.body.id);
@@ -899,7 +976,7 @@ function checkUploadPayload(name, base64) {
   if (!base64 || typeof base64 !== 'string') throw new ApiError(400, 'Isi berkas kosong.');
   const approxBytes = Math.floor(base64.length * 3 / 4);
   if (approxBytes > MAX_FILE_BYTES) {
-    throw new ApiError(413, `Berkas terlalu besar. Maksimal ${(MAX_FILE_BYTES / 1048576).toFixed(1).replace('.', ',')} MB per berkas. Perkecil/kompres berkas atau unggah lewat Google Drive langsung lalu catat manual.`);
+    throw new ApiError(413, `Berkas terlalu besar. Maksimal ${(MAX_FILE_BYTES / 1048576).toFixed(1).replace('.', ',')} MB per berkas. Perkecil/kompres berkas terlebih dahulu.`);
   }
   return approxBytes;
 }
@@ -915,12 +992,20 @@ async function saveDocument(user, site, category, name, mime, base64, folderPath
      cleanStr(up.fileId, 200), cleanStr(up.url, 1000), user.username, cleanStr(folderPathOpt,500)]);
   return { id: r.rows[0].id, drive_file_id: up.fileId, drive_url: up.url, name: up.name || name, size };
 }
+/* Kategori dari folder Files: Layout -> F, Foto -> G, selain itu kategori kiriman/I.
+   Supaya unggahan Files mengisi kartu Layout/Foto dashboard. */
+function uploadCategory(category, folderPath) {
+  const segs = String(folderPath || '').split('/').map((x) => x.trim().toLowerCase());
+  if (segs.some((x) => x.indexOf('layout') === 0)) return 'F';
+  if (segs.some((x) => x.indexOf('foto') === 0)) return 'G';
+  return cleanStr(category, 1).toUpperCase() || 'I';
+}
 actions.documentUpload = async (ctx) => {
   const user = requireRole(ctx.auth, CAN_FIELD);
-  const category = cleanStr(ctx.body.category, 1).toUpperCase() || 'I';
+  const category = uploadCategory(ctx.body.category, ctx.body.folder_path);
   if (!CATEGORIES[category]) throw new ApiError(400, 'Kategori dokumen harus A sampai I.');
   assertSiteScope(ctx.auth, ctx.body.siteId);
-  const site = await getSite(ctx.body.siteId);
+  const site = await getSite(ctx.body.siteId, ctx.auth);
   const name = safeFileName(ctx.body.name);
   checkUploadPayload(name, ctx.body.base64);
   const doc = await saveDocument(user, site, category, name, ctx.body.mime, ctx.body.base64, cleanStr(ctx.body.folder_path,500));
@@ -939,12 +1024,12 @@ actions.documentDownload = async (ctx) => {
     throw new ApiError(403, 'Dokumen ini di luar cakupan kode presentasi.');
   }
   if (ctx.auth.kind === 'presentation' && !ctx.auth.site_id && ctx.auth.region) {
-    const ds = await getSite(d.site_id).catch(() => null);
+    const ds = await getSite(d.site_id, ctx.auth).catch(() => null);
     if (!ds || ds.region !== ctx.auth.region) {
       throw new ApiError(403, 'Dokumen ini di luar cakupan kode presentasi.');
     }
   }
-  if (!d.drive_file_id) throw new ApiError(404, 'Berkas ini tidak memiliki rujukan Google Drive.');
+  if (!d.drive_file_id) throw new ApiError(404, 'Berkas ini tidak memiliki rujukan penyimpanan.');
   const got = await driveCall({ op: 'download', fileId: d.drive_file_id });
   return { name: got.name || d.name, mime: got.mime || d.mime, base64: got.base64, size: Number(d.size) };
 };
@@ -961,7 +1046,7 @@ actions.documentDelete = async (ctx) => {
 actions.generateBeritaAcara = async (ctx) => {
   const user = requireRole(ctx.auth, CAN_FIELD);
   assertSiteScope(ctx.auth, ctx.body.siteId);
-  const site = await getSite(ctx.body.siteId);
+  const site = await getSite(ctx.body.siteId, ctx.auth);
   const weights = await getWeights();
   const mats = await q('SELECT * FROM materials WHERE site_id=$1 ORDER BY category, name', [site.id]);
   const title = cleanStr(ctx.body.title, 160) || `Berita Acara Pekerjaan FSS TIS — ${site.name}`;
@@ -1277,7 +1362,7 @@ actions.simulationClear = async (ctx) => {
 actions.progressUpdate = async (ctx) => {
   const user = requireRole(ctx.auth, CAN_FIELD);
   assertSiteScope(ctx.auth, ctx.body.siteId);
-  const site = await getSite(ctx.body.siteId);
+  const site = await getSite(ctx.body.siteId, ctx.auth);
   const next = {
     prog_persiapan: clampPercent(ctx.body.prog_persiapan),
     prog_instalasi: clampPercent(ctx.body.prog_instalasi),
@@ -1295,7 +1380,7 @@ actions.progressUpdate = async (ctx) => {
     VALUES ($1,$2,$3::jsonb,$4::jsonb,$5)`,
     [site.id, user.username, JSON.stringify(prev), JSON.stringify(next), cleanStr(ctx.body.note, 500)]);
   const weights = await getWeights();
-  const updated = await getSite(site.id);
+  const updated = await getSite(site.id, ctx.auth);
   return { site: { ...updated, weighted: weightedProgress(updated, weights) } };
 };
 actions.progressHistory = async (ctx) => {
@@ -1330,7 +1415,7 @@ actions.materialSave = async (ctx) => {
     const exMat = await q('SELECT site_id FROM materials WHERE id=$1', [toInt(ctx.body.id)]);
     if (exMat.rows.length) assertSiteScope(ctx.auth, exMat.rows[0].site_id);
   }
-  const site = await getSite(ctx.body.siteId);
+  const site = await getSite(ctx.body.siteId, ctx.auth);
   const name = cleanStr(ctx.body.name, 160);
   if (!name) throw new ApiError(400, 'Nama material wajib diisi.');
   const category = MATERIAL_CATEGORIES.includes(ctx.body.category) ? ctx.body.category : 'Lainnya';
@@ -1491,16 +1576,18 @@ actions.taskSave = async (ctx) => {
     validDateOrNull(ctx.body.planned_end), validDateOrNull(ctx.body.actual_start),
     validDateOrNull(ctx.body.actual_end), clampPercent(ctx.body.progress),
     cleanStr(ctx.body.notes, 1000),
+    ['Selesai', 'Berjalan', 'Terlambat', 'Belum mulai', 'Ditunda'].includes(ctx.body.status)
+      ? ctx.body.status : '',
   ];
   if (vals[4] && vals[5] && vals[5] < vals[4]) throw new ApiError(400, 'Tanggal rencana selesai tidak boleh sebelum mulai.');
   if (toInt(ctx.body.id)) {
     await q(`UPDATE tasks SET site_id=$2,team_id=$3,title=$4,phase=$5,planned_start=$6,planned_end=$7,
       actual_start=$8,actual_end=$9,progress=$10,notes=$11,status=$12,updated_at=now() WHERE id=$1`,
-      [toInt(ctx.body.id), ...vals]);
+      [toInt(ctx.body.id), ...vals]); // vals kini 11 nilai: $2..$12 lengkap
     return { id: toInt(ctx.body.id) };
   }
   const r = await q(`INSERT INTO tasks (site_id,team_id,title,phase,planned_start,planned_end,
-    actual_start,actual_end,progress,notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, vals);
+    actual_start,actual_end,progress,notes,status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, vals);
   return { id: r.rows[0].id };
 };
 actions.taskDelete = async (ctx) => {
@@ -1545,11 +1632,11 @@ actions.siteSaveFull = async (ctx) => {
   try{
     if (toInt(b.id)) {
       await q(`UPDATE sites SET name=$2,area=$3,region=$4,team_id=$5,personnel=$6,target_mode=$7,weekly_targets=$8::jsonb,updated_at=now() WHERE id=$1`,[toInt(b.id),...vals]);
-      return { site: await getSite(b.id) };
+      return { site: await getSite(b.id, ctx.auth) };
     }
     const mx = await q('SELECT COALESCE(MAX(sort),0)::int AS m FROM sites');
     const r = await q(`INSERT INTO sites (name,area,region,team_id,personnel,target_mode,weekly_targets,sort) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8) RETURNING id`,[...vals,mx.rows[0].m+1]);
-    return { site: await getSite(r.rows[0].id) };
+    return { site: await getSite(r.rows[0].id, ctx.auth) };
   }catch(e){ if(String(e.message).includes('unique')||e.code==='23505') throw new ApiError(409,'Nama site sudah ada.'); throw e; }
 };
 actions.siteImportMaster = async (ctx) => {
@@ -1630,7 +1717,7 @@ actions.filesData = async (ctx) => {
 actions.folderCreate = async (ctx) => {
   const user=requireRole(ctx.auth,CAN_FIELD);
   assertSiteScope(ctx.auth, ctx.body.siteId);
-  const site=await getSite(ctx.body.siteId); const name=cleanStr(ctx.body.name,120);
+  const site=await getSite(ctx.body.siteId, ctx.auth); const name=cleanStr(ctx.body.name,120);
   if(!name) throw new ApiError(400,'Nama folder wajib diisi.');
   const r=await q(`INSERT INTO doc_folders (site_id,parent_path,name,created_by) VALUES ($1,$2,$3,$4)
     ON CONFLICT (site_id,parent_path,name) DO NOTHING RETURNING id`,[site.id,cleanStr(ctx.body.parent_path,500),name,user.username]);
@@ -1675,7 +1762,7 @@ actions.beritaAcaraDelete = async (ctx) => {
 };
 actions.generateDocumentTemplate = async (ctx) => {
   const user=requireRole(ctx.auth,CAN_FIELD);
-  const b=ctx.body; assertSiteScope(ctx.auth, b.site_id); const site=await getSite(b.site_id);
+  const b=ctx.body; assertSiteScope(ctx.auth, b.site_id); const site=await getSite(b.site_id, ctx.auth);
   const tpl=cleanStr(b.template,60)||'Surat Jalan';
   const rows=[['Site',site.name],['Nomor',cleanStr(b.nomor,80)],['Tanggal',cleanStr(b.tanggal,20)],['Kota',cleanStr(b.kota,80)],
     ['Nama penerima',cleanStr(b.nama_penerima,120)],['Jabatan penerima',cleanStr(b.jabatan_penerima,120)],
@@ -1909,7 +1996,7 @@ async function handler(req, res) {
     }
     if (!process.env.DATABASE_URL && !sqlClient) {
       return sendJson(res, 503, {
-        error: 'DATABASE_URL belum diset di Environment Variables Vercel. Administrator perlu menghubungkan database PostgreSQL (Neon) terlebih dahulu.',
+        error: 'Aplikasi belum siap dipakai. Hubungi administrator untuk menyelesaikan pemasangan.',
       });
     }
     const body = await readBody(req);
@@ -1931,6 +2018,6 @@ module.exports = handler;
 module.exports._test = {
   SEED_SITES, weightedProgress, validatePassword, parseCsv, toCsv, clampPercent,
   hashPassword, verifyPassword, CATEGORIES, DEFAULT_WEIGHTS, MAX_FILE_BYTES,
-  DRIVE_NOT_CONNECTED, actions,
+  DRIVE_NOT_CONNECTED, actions, uploadCategory, normalizeSite,
   setSql(p) { sqlClient = p; schemaReady = null; },
 };
