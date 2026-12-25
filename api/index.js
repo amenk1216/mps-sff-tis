@@ -64,9 +64,10 @@ function weightedProgress(site, weights) {
     (Number(site.prog_dokumentasi) || 0) * w.dokumentasi;
   return Math.round((v / total) * 100) / 100;
 }
-function validatePassword(password, username) {
+function validatePassword(password, username, minLen) {
   const p = String(password || '');
-  if (p.length < 4) return 'PIN minimal 4 karakter.';
+  const min = minLen || 6;
+  if (p.length < min) return (min <= 4 ? 'PIN' : 'Password') + ' minimal ' + min + ' karakter.';
   if (COMMON_PASSWORDS.has(p.toLowerCase())) return 'Password terlalu umum. Pilih password lain yang lebih kuat.';
   if (username && p.toLowerCase() === String(username).toLowerCase()) return 'Password tidak boleh sama dengan username.';
   if (/^(.)\1+$/.test(p)) return 'Password terlalu mudah ditebak.';
@@ -84,7 +85,9 @@ function escapeHtml(s) {
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 function csvCell(v) {
-  const s = String(v == null ? '' : v);
+  let s = String(v == null ? '' : v);
+  // Netralkan formula injection: sel diawali = + - @ tab/CR diberi awalan petik.
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\n\r;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function toCsv(headers, rows) {
@@ -135,6 +138,23 @@ function verifyPassword(password, salt, expectedHex) {
 function sha256(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }
 function safeFileName(name) {
   return cleanStr(name, 180).replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ') || 'berkas';
+}
+/* Path folder berkas: tolak segmen kosong, ".", "..", dan backslash supaya
+   tidak bisa keluar dari folder site. Kosong = root, sah. */
+function cleanFolderPath(v) {
+  const raw = cleanStr(v, 500);
+  if (!raw) return '';
+  const segs = raw.split('/').map((x) => x.trim());
+  if (segs.some((x) => !x || x === '.' || x === '..' || x.includes('\\'))) {
+    throw new ApiError(400, 'Nama folder tidak valid.');
+  }
+  return segs.join('/');
+}
+/* MIME hanya pola tipe/subtipe aman; selain itu octet-stream. Mencegah
+   MIME rekayasa memecah atribut pratinjau di tampilan. */
+function safeMime(m) {
+  const s = cleanStr(m, 120).toLowerCase();
+  return /^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/.test(s) ? s : 'application/octet-stream';
 }
 
 /* ---------------- database ---------------- */
@@ -502,7 +522,7 @@ actions.setupAdmin = async (ctx) => {
   const name = cleanStr(ctx.body.name, 100);
   if (!/^[a-z0-9._-]{3,50}$/.test(username)) throw new ApiError(400, 'Username 3–50 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
   if (!name) throw new ApiError(400, 'Nama wajib diisi.');
-  if(!ctx.body.password){const ex=await q('SELECT id FROM users WHERE username=$1',[username]);if(ex.rows.length){await q('UPDATE users SET name=$2,role=$3,active=$4,site_id=$5,updated_at=now() WHERE id=$1',[ex.rows[0].id,name,role,active,siteId]);return{id:ex.rows[0].id};}} const err = validatePassword(ctx.body.password, username);
+  if(!ctx.body.password){const ex=await q('SELECT id FROM users WHERE username=$1',[username]);if(ex.rows.length){await q('UPDATE users SET name=$2,role=$3,active=$4,site_id=$5,updated_at=now() WHERE id=$1',[ex.rows[0].id,name,role,active,siteId]);return{id:ex.rows[0].id};}} const err = validatePassword(ctx.body.password, username, role === 'Lapangan' ? 4 : 6);
   if (err) throw new ApiError(400, err);
   const { salt, hash } = hashPassword(ctx.body.password);
   const r = await q(`INSERT INTO users (username, name, password_hash, salt, role)
@@ -546,7 +566,7 @@ actions.changePassword = async (ctx) => {
   if (!r.rows.length || !verifyPassword(ctx.body.currentPassword || '', r.rows[0].salt, r.rows[0].password_hash)) {
     throw new ApiError(401, 'Password saat ini salah.');
   }
-  const err = validatePassword(ctx.body.newPassword, user.username);
+  const err = validatePassword(ctx.body.newPassword, user.username, user.role === 'Lapangan' ? 4 : 6);
   if (err) throw new ApiError(400, err);
   const { salt, hash } = hashPassword(ctx.body.newPassword);
   await q('UPDATE users SET password_hash=$2, salt=$3, updated_at=now() WHERE id=$1', [user.id, hash, salt]);
@@ -916,7 +936,7 @@ actions.userSave = async (ctx) => {
     if (ctx.body.password) {
       const target = await q('SELECT username FROM users WHERE id=$1', [id]);
       if (!target.rows.length) throw new ApiError(404, 'Pengguna tidak ditemukan.');
-      const err = validatePassword(ctx.body.password, target.rows[0].username);
+      const err = validatePassword(ctx.body.password, target.rows[0].username, role === 'Lapangan' ? 4 : 6);
       if (err) throw new ApiError(400, err);
       const { salt, hash } = hashPassword(ctx.body.password);
       await q(`UPDATE users SET name=$2,role=$3,active=$4,password_hash=$5,salt=$6,site_id=$7,
@@ -983,13 +1003,14 @@ function checkUploadPayload(name, base64) {
 async function saveDocument(user, site, category, name, mime, base64, folderPathOpt) {
   // driveUpload melempar pesan jelas bila Drive belum dihubungkan;
   // tidak ada fallback simpan ke Vercel/Blob/database.
-  const folderPath = folderPathOpt ? `MPS FSS-TIS/${site.name}/${folderPathOpt}` : `MPS FSS-TIS/${category} - ${CATEGORIES[category]}/${site.name}`;
-  const up = await driveUpload(name, mime, base64, folderPath);
+  const relFolder = cleanFolderPath(folderPathOpt);
+  const folderPath = relFolder ? `MPS FSS-TIS/${site.name}/${relFolder}` : `MPS FSS-TIS/${category} - ${CATEGORIES[category]}/${site.name}`;
+  const up = await driveUpload(name, safeMime(mime), base64, folderPath);
   const size = Number(up.size) || Math.floor(base64.length * 3 / 4);
   const r = await q(`INSERT INTO documents (site_id,category,name,mime,size,drive_file_id,drive_url,uploaded_by,folder_path)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-    [site.id, category, safeFileName(name), cleanStr(mime, 120), size,
-     cleanStr(up.fileId, 200), cleanStr(up.url, 1000), user.username, cleanStr(folderPathOpt,500)]);
+    [site.id, category, safeFileName(name), safeMime(mime), size,
+     cleanStr(up.fileId, 200), cleanStr(up.url, 1000), user.username, relFolder]);
   return { id: r.rows[0].id, drive_file_id: up.fileId, drive_url: up.url, name: up.name || name, size };
 }
 /* Kategori dari folder Files: Layout -> F, Foto -> G, selain itu kategori kiriman/I.
@@ -1008,7 +1029,7 @@ actions.documentUpload = async (ctx) => {
   const site = await getSite(ctx.body.siteId, ctx.auth);
   const name = safeFileName(ctx.body.name);
   checkUploadPayload(name, ctx.body.base64);
-  const doc = await saveDocument(user, site, category, name, ctx.body.mime, ctx.body.base64, cleanStr(ctx.body.folder_path,500));
+  const doc = await saveDocument(user, site, category, name, ctx.body.mime, ctx.body.base64, cleanFolderPath(ctx.body.folder_path));
   return { document: doc };
 };
 actions.documentDownload = async (ctx) => {
@@ -1031,7 +1052,7 @@ actions.documentDownload = async (ctx) => {
   }
   if (!d.drive_file_id) throw new ApiError(404, 'Berkas ini tidak memiliki rujukan penyimpanan.');
   const got = await driveCall({ op: 'download', fileId: d.drive_file_id });
-  return { name: got.name || d.name, mime: got.mime || d.mime, base64: got.base64, size: Number(d.size) };
+  return { name: got.name || d.name, mime: safeMime(got.mime || d.mime), base64: got.base64, size: Number(d.size) };
 };
 actions.documentDelete = async (ctx) => {
   requireRole(ctx.auth, CAN_MANAGE);
@@ -1125,7 +1146,9 @@ actions.generateDataList = async (ctx) => {
 
 /* ---- laporan harian PIC (gabungan portal PIC lapangan) ---- */
 async function sendTelegram(text, chatOverride) {
-  const token = process.env.TELEGRAM_BOT_TOKEN, chat = chatOverride || process.env.TELEGRAM_CHAT_ID;
+  // chatOverride '' berarti sengaja tidak kirim: tanpa fallback grup global.
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chat = chatOverride === '' ? '' : (chatOverride || process.env.TELEGRAM_CHAT_ID);
   if (!token || !chat) return false;
   try {
     const r = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
@@ -1165,13 +1188,37 @@ actions.boqAll = async (ctx) => {
 };
 actions.boqSave = async (ctx) => {
   requireRole(ctx.auth, CAN_MANAGE);
-  const siteId = parseInt(ctx.body.site_id,10), items = Array.isArray(ctx.body.items)?ctx.body.items:[];
-  await q('DELETE FROM boq_items WHERE site_id=$1',[siteId]);
-  for (let i=0;i<items.length;i++){ const d=items[i]; if(!cleanStr(d.name,300)) continue;
-    await q(`INSERT INTO boq_items (site_id,number,name,target,category,weight,is_header,sort)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,[siteId,cleanStr(d.number,20),cleanStr(d.name,300),
-      Number(d.target)||0,cleanStr(d.category,40)||'FSS',Number(d.weight)||0,!!d.is_header,i]); }
-  return { ok:true };
+  const siteId = parseInt(ctx.body.site_id, 10);
+  const items = Array.isArray(ctx.body.items) ? ctx.body.items : null;
+  if (!siteId || !items) throw new ApiError(400, 'Site dan daftar BoQ wajib diisi.');
+  if (items.length > 500) throw new ApiError(400, 'BoQ maksimal 500 baris per site.');
+  const site = await q('SELECT id FROM sites WHERE id=$1', [siteId]);
+  if (!site.rows.length) throw new ApiError(404, 'Site tidak ditemukan.');
+  const seen = new Set(); let weightTotal = 0;
+  const rows = items.map((d, i) => {
+    const name = cleanStr(d && d.name, 300);
+    if (!name) throw new ApiError(400, 'Nama perangkat BoQ baris ' + (i + 1) + ' wajib diisi.');
+    const key = name.toLowerCase();
+    if (seen.has(key)) throw new ApiError(400, 'Nama perangkat BoQ duplikat: ' + name + '.');
+    seen.add(key);
+    const target = Number(d.target), weight = Number(d.weight);
+    if (!Number.isFinite(target) || target < 0) throw new ApiError(400, 'Target BoQ ' + name + ' harus angka 0 atau lebih.');
+    if (!Number.isFinite(weight) || weight < 0 || weight > 100) throw new ApiError(400, 'Bobot BoQ ' + name + ' harus 0 sampai 100.');
+    if (!d.is_header) weightTotal += weight;
+    return { number: cleanStr(d.number, 20), name, target,
+      category: cleanStr(d.category, 40) || 'FSS', weight, is_header: !!d.is_header, sort: i };
+  });
+  if (weightTotal > 100.001) throw new ApiError(400, 'Total bobot BoQ melebihi 100 (' + Math.round(weightTotal * 100) / 100 + ').');
+  // Satu statement = atomik: hapus lama + sisip baru berhasil semua atau tidak sama sekali.
+  await q(`WITH del AS (DELETE FROM boq_items WHERE site_id=$1 RETURNING id),
+    ins AS (INSERT INTO boq_items (site_id,number,name,target,category,weight,is_header,sort)
+      SELECT $1, x.number, x.name, x.target, x.category, x.weight, x.is_header, x.sort
+      FROM jsonb_to_recordset($2::jsonb) AS x(number text, name text, target double precision,
+        category text, weight double precision, is_header boolean, sort int)
+      RETURNING id)
+    SELECT (SELECT COUNT(*) FROM del) AS deleted, (SELECT COUNT(*) FROM ins) AS inserted`,
+    [siteId, JSON.stringify(rows)]);
+  return { ok: true, items: rows.length };
 };
 actions.dailyReports = async (ctx) => {
   requireUserRead(ctx.auth);
@@ -1206,10 +1253,13 @@ actions.dailyReportCreate = async (ctx) => {
     '\nStatus: ' + (cleanStr(b.status, 40) || 'On Track') +
     (cleanStr(b.obstacle, 500) ? '\nKendala: ' + cleanStr(b.obstacle, 500) : '') +
     (cleanStr(b.tomorrow_plan, 500) ? '\nRencana besok: ' + cleanStr(b.tomorrow_plan, 500) : '');
-  const sent = await sendTelegram(text, site.telegram_chat_id || null);
+  // Site tanpa alamat grup sendiri: hanya Admin/PM yang jatuh ke grup global.
+  // Operator bersite tidak mengirim ke grup global.
+  const canGlobal = CAN_MANAGE.includes(ctx.auth.user.role);
+  const sent = await sendTelegram(text, site.telegram_chat_id || (canGlobal ? null : ''));
   if (sent) await q('UPDATE daily_reports SET telegram_sent=TRUE WHERE id=$1', [ins.rows[0].id]);
   return { ok: true, id: ins.rows[0].id, telegram_sent: sent,
-    telegram_configured: !!(process.env.TELEGRAM_BOT_TOKEN && (site.telegram_chat_id || process.env.TELEGRAM_CHAT_ID)) };
+    telegram_configured: !!(process.env.TELEGRAM_BOT_TOKEN && (site.telegram_chat_id || (canGlobal && process.env.TELEGRAM_CHAT_ID))) };
 };
 actions.dailyReportUpdate = async (ctx) => {
   requireRole(ctx.auth, CAN_FIELD);
@@ -1231,14 +1281,18 @@ actions.dailyReportUpdate = async (ctx) => {
   return { ok: true, id };
 };
 actions.telegramSend = async (ctx) => {
-  requireRole(ctx.auth, CAN_FIELD);
+  const user = requireRole(ctx.auth, CAN_FIELD);
   const text = cleanStr(ctx.body.text, 4000);
   if (!text) throw new ApiError(400, 'Teks laporan kosong.');
-  const site = (await q('SELECT id, telegram_chat_id FROM sites WHERE name=$1', [cleanStr(ctx.body.site_name, 120)])).rows[0];
-  if (site) assertSiteScope(ctx.auth, site.id);
-  const chat = (site && site.telegram_chat_id) || null;
-  if (!process.env.TELEGRAM_BOT_TOKEN || !(chat || process.env.TELEGRAM_CHAT_ID)) {
-    throw new ApiError(400, 'Alamat grup Telegram belum terisi di server/site ini, jadi belum bisa kirim.');
+  const siteName = cleanStr(ctx.body.site_name, 120);
+  if (!siteName) throw new ApiError(400, 'Site wajib dipilih untuk mengirim laporan.');
+  const site = (await q('SELECT id, telegram_chat_id FROM sites WHERE name=$1', [siteName])).rows[0];
+  if (!site) throw new ApiError(400, 'Site tidak ditemukan. Pilih site yang ada dari daftar.');
+  assertSiteScope(ctx.auth, site.id);
+  const canGlobal = CAN_MANAGE.includes(user.role);
+  const chat = site.telegram_chat_id || (canGlobal ? null : '');
+  if (!process.env.TELEGRAM_BOT_TOKEN || !(chat || (canGlobal && process.env.TELEGRAM_CHAT_ID))) {
+    throw new ApiError(400, 'Alamat grup Telegram site ini belum terisi, jadi belum bisa kirim. Minta administrator mengisinya.');
   }
   const sent = await sendTelegram(text, chat);
   if (!sent) throw new ApiError(502, 'Telegram menolak kiriman, cek alamat grup dan bot sudah jadi anggota grup.');
@@ -1256,10 +1310,22 @@ actions.simulationSeed = async (ctx) => {
   const sites = await listSites();
   const sim = await q(`SELECT value FROM settings WHERE key='simulation'`);
   const alreadySimulation = Boolean(sim.rows.length && sim.rows[0].value === true);
-  if (!alreadySimulation && sites.some((s) => s.boq_indoor || s.boq_outdoor || s.boq_acs ||
+  if (!alreadySimulation) {
+    const realSite = sites.some((s) => s.boq_indoor || s.boq_outdoor || s.boq_acs ||
       s.prog_persiapan || s.prog_instalasi || s.prog_pengujian || s.prog_dokumentasi ||
-      (s.team_name && !s.team_name.startsWith('[SIMULASI]')))) {
-    throw new ApiError(409, 'Simulasi tidak diisi: data nyata sudah ada di site. Kosongkan data nyata dulu atau batalkan, supaya tidak tertimpa data contoh.');
+      (s.team_name && !s.team_name.startsWith('[SIMULASI]')));
+    const realRows = await q(`SELECT
+      (SELECT COUNT(*) FROM boq_items WHERE name NOT LIKE '[SIMULASI]%') +
+      (SELECT COUNT(*) FROM materials WHERE notes NOT LIKE '[SIMULASI]%') +
+      (SELECT COUNT(*) FROM weekly_progress WHERE updated_by <> '[SIMULASI]') +
+      (SELECT COUNT(*) FROM material_matrix WHERE updated_by <> '[SIMULASI]') +
+      (SELECT COUNT(*) FROM doc_checklist WHERE updated_by <> '[SIMULASI]') +
+      (SELECT COUNT(*) FROM tasks WHERE title NOT LIKE '[SIMULASI]%' AND notes NOT LIKE '[SIMULASI]%') +
+      (SELECT COUNT(*) FROM snapshots WHERE week_label NOT LIKE '[SIMULASI]%') +
+      (SELECT COUNT(*) FROM weekly_notes WHERE week_label NOT LIKE '[SIMULASI]%' AND content NOT LIKE '[SIMULASI]%') AS n`);
+    if (realSite || Number(realRows.rows[0].n) > 0) {
+      throw new ApiError(409, 'Simulasi tidak diisi: data nyata sudah ada. Kosongkan data nyata dulu atau batalkan, supaya tidak tertimpa data contoh.');
+    }
   }
   const teamNames = ['[SIMULASI] Tim FSS Jakarta', '[SIMULASI] Tim FSS Jawa',
     '[SIMULASI] Tim FSS Sumatera', '[SIMULASI] Tim FSS Kalimantan-Sulawesi-Nusra'];
@@ -1274,7 +1340,11 @@ actions.simulationSeed = async (ctx) => {
     : ['JAWA BARAT','JAWA TENGAH','JAWA TIMUR'].includes(region) ? teamIds[1]
     : region === 'SUMATERA' ? teamIds[2] : teamIds[3];
   const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
+  const seededSiteIds = [];
   for (const site of sites) {
+    // Site yang sudah dialihkan ke tim nyata tidak disentuh seed ulang.
+    if (site.team_name && !site.team_name.startsWith('[SIMULASI]')) continue;
+    seededSiteIds.push(site.id);
     const base = 92 - site.sort * 2.4 + (site.sort % 5) * 3;
     const persiapan = clamp(base + 18), instalasi = clamp(base), pengujian = clamp(base - 22), dokumentasi = clamp(base - 38);
     const indoor = 6 + (site.sort % 7), outdoor = 2 + (site.sort % 4), acs = 1 + (site.sort % 3);
@@ -1311,6 +1381,21 @@ actions.simulationSeed = async (ctx) => {
     await q(`INSERT INTO tasks (site_id,team_id,title,phase,planned_start,planned_end,actual_start,progress,notes)
       VALUES ($1,$2,$3,'Instalasi',$4,$5,$4,$6,'[SIMULASI] Jadwal contoh instalasi FSS')`,
       [site.id, teamFor(site.region), '[SIMULASI] Instalasi FSS ' + site.name, iso(start), iso(end), instalasi]);
+    // Baris menu duplicate bertanda updated_by '[SIMULASI]' supaya clear bisa
+    // membersihkannya tanpa menyentuh baris nyata. Sel yang sudah diisi nyata
+    // (konflik unik) dibiarkan: DO NOTHING, tidak ditimpa.
+    await q(`INSERT INTO weekly_progress (site_id,week_no,actual,updated_by,updated_at)
+      VALUES ($1,6,$2,'[SIMULASI]',now()) ON CONFLICT (site_id,week_no) DO NOTHING`,
+      [site.id, instalasi]);
+    for (const itemName of ['Panel kontrol FSS', 'Detektor asap', 'Tabung gas inert', 'Nozzle dan pipa distribusi']) {
+      await q(`INSERT INTO material_items (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`, [itemName]);
+      await q(`INSERT INTO material_matrix (item_name,site_id,status,updated_by,updated_at)
+        VALUES ($1,$2,$3,'[SIMULASI]',now()) ON CONFLICT (item_name,site_id) DO NOTHING`,
+        [itemName, site.id, instalasi > 70 ? 'OK' : instalasi > 30 ? 'OTW' : 'PRS']);
+    }
+    await q(`INSERT INTO doc_checklist (site_id,group_code,doc_name,status,updated_by,updated_at)
+      VALUES ($1,'A','JPP',$2,'[SIMULASI]',now()) ON CONFLICT (site_id,group_code,doc_name) DO NOTHING`,
+      [site.id, dokumentasi > 50 ? 'OK' : 'PRS']);
   }
   await q(`DELETE FROM weekly_targets WHERE week_label LIKE '[SIMULASI]%'`);
   await q(`DELETE FROM snapshots WHERE week_label LIKE '[SIMULASI]%'`);
@@ -1333,28 +1418,44 @@ actions.simulationSeed = async (ctx) => {
   }
   await q(`INSERT INTO settings (key,value) VALUES ('simulation','true'::jsonb)
     ON CONFLICT (key) DO UPDATE SET value='true'::jsonb`);
-  return { ok: true, sites: sites.length };
+  await q(`INSERT INTO settings (key,value) VALUES ('simulation_site_ids',$1::jsonb)
+    ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [JSON.stringify(seededSiteIds)]);
+  return { ok: true, sites: seededSiteIds.length };
 };
 actions.simulationClear = async (ctx) => {
   requireRole(ctx.auth, ['Admin']);
+  // Hanya baris bertanda simulasi yang dihapus; baris nyata tidak disentuh.
   await q(`DELETE FROM materials WHERE notes LIKE '[SIMULASI]%'`);
   await q(`DELETE FROM boq_items WHERE name LIKE '[SIMULASI]%'`);
   await q(`DELETE FROM tasks WHERE title LIKE '[SIMULASI]%' OR notes LIKE '[SIMULASI]%'`);
+  await q(`DELETE FROM weekly_progress WHERE updated_by='[SIMULASI]'`);
+  await q(`DELETE FROM material_matrix WHERE updated_by='[SIMULASI]'`);
+  await q(`DELETE FROM doc_checklist WHERE updated_by='[SIMULASI]'`);
   await q(`DELETE FROM weekly_targets WHERE week_label LIKE '[SIMULASI]%'`);
   await q(`DELETE FROM snapshots WHERE week_label LIKE '[SIMULASI]%'`);
   await q(`DELETE FROM weekly_notes WHERE week_label LIKE '[SIMULASI]%' OR content LIKE '[SIMULASI]%'`);
   const simTeams = await q(`SELECT id FROM teams WHERE name LIKE '[SIMULASI]%'`);
   const simTeamIds = simTeams.rows.map((r) => r.id);
   if (simTeamIds.length) {
-    // Hanya site yang masih memakai tim simulasi yang dikosongkan;
-    // site yang sudah dialihkan ke tim nyata tidak disentuh.
-    await q(`UPDATE sites SET team_id=NULL, boq_indoor=0, boq_outdoor=0, boq_acs=0,
-      prog_persiapan=0, prog_instalasi=0, prog_pengujian=0, prog_dokumentasi=0, updated_at=now()
-      WHERE team_id = ANY($1::int[])`, [simTeamIds]);
+    // Hanya site yang tercatat saat seed DAN masih memakai tim simulasi yang
+    // dikosongkan. Site yang dialihkan ke tim nyata tidak disentuh. Seed lama
+    // tanpa catatan: cadangan perilaku lama (semua site tim simulasi).
+    const rec = await q(`SELECT value FROM settings WHERE key='simulation_site_ids'`);
+    const recorded = rec.rows.length && Array.isArray(rec.rows[0].value) ? rec.rows[0].value.map(toInt).filter(Boolean) : null;
+    if (recorded && recorded.length) {
+      await q(`UPDATE sites SET team_id=NULL, boq_indoor=0, boq_outdoor=0, boq_acs=0,
+        prog_persiapan=0, prog_instalasi=0, prog_pengujian=0, prog_dokumentasi=0, updated_at=now()
+        WHERE team_id = ANY($1::int[]) AND id = ANY($2::int[])`, [simTeamIds, recorded]);
+    } else {
+      await q(`UPDATE sites SET team_id=NULL, boq_indoor=0, boq_outdoor=0, boq_acs=0,
+        prog_persiapan=0, prog_instalasi=0, prog_pengujian=0, prog_dokumentasi=0, updated_at=now()
+        WHERE team_id = ANY($1::int[])`, [simTeamIds]);
+    }
   }
   await q(`DELETE FROM teams WHERE name LIKE '[SIMULASI]%'`);
   await q(`INSERT INTO settings (key,value) VALUES ('simulation','false'::jsonb)
     ON CONFLICT (key) DO UPDATE SET value='false'::jsonb`);
+  await q(`DELETE FROM settings WHERE key='simulation_site_ids'`);
   return { ok: true };
 };
 
@@ -1455,7 +1556,7 @@ actions.documentMatrix = async (ctx) => {
 
 /* ---- snapshot & catatan mingguan ---- */
 actions.snapshotSave = async (ctx) => {
-  const user = requireRole(ctx.auth, CAN_FIELD);
+  const user = requireRole(ctx.auth, CAN_MANAGE);
   const label = cleanStr(ctx.body.week_label, 80);
   const date = validDateOrNull(ctx.body.week_date);
   if (!label || !date) throw new ApiError(400, 'Label minggu dan tanggal snapshot wajib diisi.');
@@ -1483,7 +1584,7 @@ actions.snapshotDelete = async (ctx) => {
   return { ok: true };
 };
 actions.weeklyNoteSave = async (ctx) => {
-  const user = requireRole(ctx.auth, CAN_FIELD);
+  const user = requireRole(ctx.auth, CAN_MANAGE);
   const content = cleanStr(ctx.body.content, 4000);
   if (!content) throw new ApiError(400, 'Isi catatan wajib diisi.');
   if (toInt(ctx.body.id)) {
@@ -1645,21 +1746,44 @@ actions.siteImportMaster = async (ctx) => {
   if(!rows.length) throw new ApiError(400,'Tidak ada baris terbaca. Impor menerima CSV atau xlsx (sheet MASTERDATA / sheet pertama).');
   let created=0,updated=0,skipped=0; const errors=[];
   for(const [idx,row] of rows.entries()){
-    const get=(...ks)=>{for(const k of ks){const v=row[k]??row[k.toLowerCase()];if(v!==undefined&&String(v).trim()!=='')return String(v).trim();}return '';};
+    // Kolom absen (kunci tidak ada di baris) berbeda dari kolom hadir tapi kosong:
+    // yang absen tidak menyentuh data lama, yang hadir diperbarui apa adanya.
+    const has=(...ks)=>ks.some((k)=>Object.prototype.hasOwnProperty.call(row,k));
+    const get=(...ks)=>{for(const k of ks){const v=row[k];if(v!==undefined&&String(v).trim()!=='')return String(v).trim();}return '';};
     const name=cleanStr(get('Site','site','Nama site','nama_site','nama','name'),120);
     if(!name){skipped++;continue;}
     try{
-      let teamId=null; const teamName=get('Tim','tim','team');
+      const ex=await q('SELECT id, weekly_targets FROM sites WHERE UPPER(name)=UPPER($1)',[name]);
+      let teamId=null, teamTouched=has('Tim','tim','team');
+      const teamName=get('Tim','tim','team');
       if(teamName){const t=await q('SELECT id FROM teams WHERE UPPER(name)=UPPER($1)',[teamName]);
         if(t.rows.length)teamId=t.rows[0].id;
         else{const nt=await q('INSERT INTO teams (name) VALUES ($1) RETURNING id',[cleanStr(teamName,120)]);teamId=nt.rows[0].id;}}
-      const tg=[]; for(let w=1;w<=16;w++) tg.push(clampPercent(get('W'+w,'w'+w,'Minggu '+w)));
-      const ex=await q('SELECT id FROM sites WHERE UPPER(name)=UPPER($1)',[name]);
-      const vals=[name,cleanStr(get('Area','area'),80),cleanStr(get('Region','region','wilayah'),80),teamId,
-        cleanStr(get('Personel','personel','personnel'),2000),'kumulatif',JSON.stringify(tg)];
-      if(ex.rows.length){await q(`UPDATE sites SET area=$2,region=$3,team_id=COALESCE($4,team_id),personnel=$5,weekly_targets=$6::jsonb,updated_at=now() WHERE id=$1`,[ex.rows[0].id,vals[1],vals[2],vals[3],vals[4],vals[6]]);updated++;}
-      else{const mx=await q('SELECT COALESCE(MAX(sort),0)::int AS m FROM sites');
-        await q(`INSERT INTO sites (name,area,region,team_id,personnel,target_mode,weekly_targets,sort) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)`,[...vals,mx.rows[0].m+1]);created++;}
+      const weekPresent=[]; for(let w=1;w<=16;w++) weekPresent.push(has('W'+w,'w'+w,'Minggu '+w));
+      if(ex.rows.length){
+        const sets=[]; const params=[ex.rows[0].id];
+        const add=(col,val,cast)=>{params.push(val);sets.push(col+'=$'+params.length+(cast||''));};
+        if(has('Area','area')) add('area',cleanStr(get('Area','area'),80));
+        if(has('Region','region','wilayah')) add('region',cleanStr(get('Region','region','wilayah'),80));
+        if(teamTouched) add('team_id',teamId);
+        if(has('Personel','personel','personnel')) add('personnel',cleanStr(get('Personel','personel','personnel'),2000));
+        if(weekPresent.some(Boolean)){
+          const oldTg=Array.isArray(ex.rows[0].weekly_targets)?ex.rows[0].weekly_targets:[];
+          const tg=Array.from({length:16},(_,i)=>weekPresent[i]
+            ? clampPercent(get('W'+(i+1),'w'+(i+1),'Minggu '+(i+1)))
+            : clampPercent(oldTg[i]));
+          add('weekly_targets',JSON.stringify(tg),'::jsonb');
+        }
+        if(sets.length) await q('UPDATE sites SET '+sets.join(',')+',updated_at=now() WHERE id=$1',params);
+        updated++;
+      } else {
+        const tg=Array.from({length:16},(_,i)=>weekPresent[i]?clampPercent(get('W'+(i+1),'w'+(i+1),'Minggu '+(i+1))):0);
+        const mx=await q('SELECT COALESCE(MAX(sort),0)::int AS m FROM sites');
+        await q(`INSERT INTO sites (name,area,region,team_id,personnel,target_mode,weekly_targets,sort) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8)`,
+          [name,cleanStr(get('Area','area'),80),cleanStr(get('Region','region','wilayah'),80),teamId,
+           cleanStr(get('Personel','personel','personnel'),2000),'kumulatif',JSON.stringify(tg),mx.rows[0].m+1]);
+        created++;
+      }
     }catch(e){skipped++;if(errors.length<10)errors.push('Baris '+(idx+2)+': '+e.message);}
   }
   return {created,updated,skipped,errors};
@@ -1693,10 +1817,9 @@ actions.progressImport = async (ctx) => {
 };
 actions.userResetPassword = async (ctx) => {
   requireRole(ctx.auth,['Admin']);
-  const id=toInt(ctx.body.id); const t=await q('SELECT username FROM users WHERE id=$1',[id]);
+  const id=toInt(ctx.body.id); const t=await q('SELECT username, role FROM users WHERE id=$1',[id]);
   if(!t.rows.length) throw new ApiError(404,'Pengguna tidak ditemukan.');
-  if(String(ctx.body.password||'').length<6) throw new ApiError(400,'Password awal minimal 6 karakter.');
-  const err=validatePassword(ctx.body.password,t.rows[0].username); if(err) throw new ApiError(400,err);
+  const err=validatePassword(ctx.body.password,t.rows[0].username,t.rows[0].role==='Lapangan'?4:6); if(err) throw new ApiError(400,err);
   const {salt,hash}=hashPassword(ctx.body.password);
   await q('UPDATE users SET password_hash=$2,salt=$3,failed_attempts=0,locked_until=NULL,updated_at=now() WHERE id=$1',[id,hash,salt]);
   await q('DELETE FROM sessions WHERE user_id=$1',[id]);
@@ -1719,8 +1842,9 @@ actions.folderCreate = async (ctx) => {
   assertSiteScope(ctx.auth, ctx.body.siteId);
   const site=await getSite(ctx.body.siteId, ctx.auth); const name=cleanStr(ctx.body.name,120);
   if(!name) throw new ApiError(400,'Nama folder wajib diisi.');
+  if(name.includes('/')||name.includes('\\')||name==='.'||name==='..') throw new ApiError(400,'Nama folder tidak valid.');
   const r=await q(`INSERT INTO doc_folders (site_id,parent_path,name,created_by) VALUES ($1,$2,$3,$4)
-    ON CONFLICT (site_id,parent_path,name) DO NOTHING RETURNING id`,[site.id,cleanStr(ctx.body.parent_path,500),name,user.username]);
+    ON CONFLICT (site_id,parent_path,name) DO NOTHING RETURNING id`,[site.id,cleanFolderPath(ctx.body.parent_path),name,user.username]);
   return {ok:true,id:r.rows.length?r.rows[0].id:null};
 };
 actions.documentsDeleteBulk = async (ctx) => {
@@ -1802,7 +1926,7 @@ actions.materialMatrix = async (ctx) => {
   return {sites,items,cells};
 };
 actions.materialItemAdd = async (ctx) => {
-  requireRole(ctx.auth,CAN_FIELD);
+  requireRole(ctx.auth,CAN_MANAGE);
   const name=cleanStr(ctx.body.name,160); if(!name) throw new ApiError(400,'Nama item wajib diisi.');
   await q('INSERT INTO material_items (name) VALUES ($1) ON CONFLICT (name) DO NOTHING',[name]);
   return {ok:true};
@@ -1931,6 +2055,35 @@ async function prayerSchedule(dateStr) {
   }
   return out;
 }
+/* Kirim satu grup kota untuk satu waktu shalat. Log anti-duplikat diklaim
+   dulu (mencegah tick bersamaan dobel), tetapi dilepas lagi bila Telegram
+   menolak/gagal, supaya tick berikutnya mencoba lagi. Terkirim hanya
+   tercatat bila Telegram benar menerima. senders bisa distub saat uji. */
+async function deliverPrayer(label, due, chat, dateStr, senders) {
+  const send = senders || {
+    adhan: (text) => sendTelegramAdhan(text, chat),
+    text: (text) => sendTelegram(text, chat),
+  };
+  const claimed = [];
+  const lines = [];
+  for (const d of due) {
+    const log = await q(`INSERT INTO prayer_reminder_log (log_date,prayer,city)
+      VALUES ($1,$2,$3) ON CONFLICT (log_date,prayer,city) DO NOTHING RETURNING id`,
+      [dateStr, label, d.city]);
+    if (log.rows.length) { claimed.push(d.city); lines.push(d.line); }
+  }
+  if (!claimed.length) return { sent: false, cities: [] };
+  const text = '🕌 Waktu Shalat ' + label + '\n' + lines.join('\n') +
+    '\nMari tinggalkan pekerjaan sejenak dan shalat tepat waktu. — Project FSS TIS';
+  let ok = false;
+  try { ok = (await send.adhan(text)) || (await send.text(text)); } catch (e) { ok = false; }
+  if (!ok) {
+    await q(`DELETE FROM prayer_reminder_log WHERE log_date=$1 AND prayer=$2 AND city = ANY($3::text[])`,
+      [dateStr, label, claimed]);
+    return { sent: false, cities: claimed, failed: true };
+  }
+  return { sent: true, cities: claimed };
+}
 actions.prayerTick = async (ctx) => {
   if (!secretOk(ctx.body.secret)) throw new ApiError(403, 'Secret penjadwal salah.');
   if (!process.env.TELEGRAM_BOT_TOKEN) throw new ApiError(503, 'TELEGRAM_BOT_TOKEN belum ada di server.');
@@ -1959,16 +2112,11 @@ actions.prayerTick = async (ctx) => {
       const localMin = local.getUTCHours() * 60 + local.getUTCMinutes();
       const diff = localMin - (hh * 60 + mm);
       if (diff < 0 || diff > 14) continue; // jendela 15 menit, tick tiap 5 menit
-      const log = await q(`INSERT INTO prayer_reminder_log (log_date,prayer,city)
-        VALUES ($1,$2,$3) ON CONFLICT (log_date,prayer,city) DO NOTHING RETURNING id`,
-        [dateStr, label, city]);
-      if (log.rows.length) due.push(city + ' ' + String(t).slice(0, 5) + ' ' + tz);
+      due.push({ city, line: city + ' ' + String(t).slice(0, 5) + ' ' + tz });
     }
     if (due.length) {
-      const text = '🕌 Waktu Shalat ' + label + '\n' + due.join('\n') +
-        '\nMari tinggalkan pekerjaan sejenak dan shalat tepat waktu. — Project FSS TIS';
-      const audio = await sendTelegramAdhan(text, chat);
-      if (audio || await sendTelegram(text, chat)) { sentMessages++; sentPrayers.push(label); }
+      const r = await deliverPrayer(label, due, chat, dateStr);
+      if (r.sent) { sentMessages++; sentPrayers.push(label); }
     }
   }
   return { ok: true, date: dateStr, sent_messages: sentMessages, prayers: sentPrayers };
@@ -2018,6 +2166,6 @@ module.exports = handler;
 module.exports._test = {
   SEED_SITES, weightedProgress, validatePassword, parseCsv, toCsv, clampPercent,
   hashPassword, verifyPassword, CATEGORIES, DEFAULT_WEIGHTS, MAX_FILE_BYTES,
-  DRIVE_NOT_CONNECTED, actions, uploadCategory, normalizeSite,
+  DRIVE_NOT_CONNECTED, actions, uploadCategory, normalizeSite, cleanFolderPath, safeMime, deliverPrayer,
   setSql(p) { sqlClient = p; schemaReady = null; },
 };
