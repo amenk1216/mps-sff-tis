@@ -1161,14 +1161,27 @@ async function sendTelegram(text, chatOverride) {
 // "Beautiful adhan.ogg" https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg
 // Transkode MP3 resmi Commons, 2:34. Atribusi tidak wajib; dicatat di sini.
 const ADHAN_AUDIO_URL = 'https://upload.wikimedia.org/wikipedia/commons/transcoded/b/b0/Beautiful_adhan.ogg/Beautiful_adhan.ogg.mp3';
-async function sendTelegramAdhan(caption, chat) {
+// Azan khusus Subuh (ada "ash-shalatu khairun minan naum"): "Eid al-Fitr
+// Fajr azan at Malmö Mosque - 19 August 2012", Islamic Center Malmö,
+// CC BY 3.0 https://creativecommons.org/licenses/by/3.0
+// Sumber: https://commons.wikimedia.org/wiki/File:Eid_al-Fitr_Fajr_azan_at_Malm%C3%B6_Mosque_-_19_August_2012.webm
+// Audio diekstrak dari video itu ke public/azan-subuh.mp3 (atribusi wajib
+// CC BY dicatat di sini dan di kolom performer pesan Telegram).
+const ADHAN_FAJR_AUDIO_URL = 'https://mpsfsstis.vercel.app/azan-subuh.mp3';
+function adhanAudioFor(label) {
+  return label === 'Subuh'
+    ? { url: ADHAN_FAJR_AUDIO_URL, title: 'Azan Subuh', performer: 'Islamic Center Malmö (CC BY 3.0)' }
+    : { url: ADHAN_AUDIO_URL, title: 'Azan', performer: 'Project FSS TIS' };
+}
+async function sendTelegramAdhan(caption, chat, label) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token || !chat) return false;
+  const audio = adhanAudioFor(label);
   try {
     const r = await fetch('https://api.telegram.org/bot' + token + '/sendAudio', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chat, audio: ADHAN_AUDIO_URL,
-        caption: String(caption).slice(0, 1024), title: 'Azan', performer: 'Project FSS TIS' }) });
+      body: JSON.stringify({ chat_id: chat, audio: audio.url,
+        caption: String(caption).slice(0, 1024), title: audio.title, performer: audio.performer }) });
     return r.ok;
   } catch (e) { return false; }
 }
@@ -2059,9 +2072,22 @@ async function prayerSchedule(dateStr) {
    dulu (mencegah tick bersamaan dobel), tetapi dilepas lagi bila Telegram
    menolak/gagal, supaya tick berikutnya mencoba lagi. Terkirim hanya
    tercatat bila Telegram benar menerima. senders bisa distub saat uji. */
+/* Teks pesan pengingat. Jumat Dzuhur diganti Shalat Jumat bagi pria
+   (perintah CEO Armend 25 Dec 2026). dateStr adalah tanggal WIB; pada jam
+   Dzuhur tanggal setempat kota WITA sama, jadi hari Jumatnya sama.
+   Label log anti-duplikat tetap "Dzuhur" supaya tidak dobel/kirim ulang. */
+function prayerMessage(label, lines, dateStr) {
+  const isFriday = new Date(dateStr + 'T00:00:00Z').getUTCDay() === 5;
+  if (label === 'Dzuhur' && isFriday) {
+    return '🕌 Waktu Shalat Jumat\n' + lines.join('\n') +
+      '\nBagi pria, mari bersiap dan berangkat Shalat Jumat tepat waktu. — Project FSS TIS';
+  }
+  return '🕌 Waktu Shalat ' + label + '\n' + lines.join('\n') +
+    '\nMari tinggalkan pekerjaan sejenak dan shalat tepat waktu. — Project FSS TIS';
+}
 async function deliverPrayer(label, due, chat, dateStr, senders) {
   const send = senders || {
-    adhan: (text) => sendTelegramAdhan(text, chat),
+    adhan: (text) => sendTelegramAdhan(text, chat, label),
     text: (text) => sendTelegram(text, chat),
   };
   const claimed = [];
@@ -2073,8 +2099,7 @@ async function deliverPrayer(label, due, chat, dateStr, senders) {
     if (log.rows.length) { claimed.push(d.city); lines.push(d.line); }
   }
   if (!claimed.length) return { sent: false, cities: [] };
-  const text = '🕌 Waktu Shalat ' + label + '\n' + lines.join('\n') +
-    '\nMari tinggalkan pekerjaan sejenak dan shalat tepat waktu. — Project FSS TIS';
+  const text = prayerMessage(label, lines, dateStr);
   let ok = false;
   try { ok = (await send.adhan(text)) || (await send.text(text)); } catch (e) { ok = false; }
   if (!ok) {
@@ -2167,5 +2192,6 @@ module.exports._test = {
   SEED_SITES, weightedProgress, validatePassword, parseCsv, toCsv, clampPercent,
   hashPassword, verifyPassword, CATEGORIES, DEFAULT_WEIGHTS, MAX_FILE_BYTES,
   DRIVE_NOT_CONNECTED, actions, uploadCategory, normalizeSite, cleanFolderPath, safeMime, deliverPrayer,
+  prayerMessage, adhanAudioFor,
   setSql(p) { sqlClient = p; schemaReady = null; },
 };
