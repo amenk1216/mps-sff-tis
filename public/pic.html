@@ -12,9 +12,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
   <!-- Library Chart.js untuk Grafik Kurva-S & Deviasi -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
   <!-- Library SheetJS untuk Export/Import Excel BoQ & Data Kurva -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 
   <style>
     /* =====================================================================
@@ -1379,8 +1379,13 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
   }
 
   function logout() {
-    customConfirm("KONFIRMASI LOGOUT", "Apakah Anda yakin ingin keluar dari portal Project FSS TIS?").then((yakin) => {
+    customConfirm("KONFIRMASI LOGOUT", "Apakah Anda yakin ingin keluar dari portal Project FSS TIS?").then(async (yakin) => {
       if (yakin) {
+        // Cabut sesi di server dulu, baru bersihkan simpanan lokal.
+        try {
+          await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin', body: JSON.stringify({ action: 'logout' }) });
+        } catch (e) { /* tetap keluar lokal bila jaringan gagal */ }
         localStorage.removeItem('fss_tif_session');
         document.getElementById("mainAppView").style.display = "none";
         document.getElementById("loginView").style.display = "block";

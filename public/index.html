@@ -179,6 +179,7 @@ function fmtDateTime(v){if(!v)return '-';var d=new Date(v);if(isNaN(d))return es
   return d.toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});}
 function toast(msg){var t=$('toast');t.textContent=msg;t.style.display='block';
   clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none';},4200);}
+function todayJakarta(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
 function role(){return state.user?state.user.role:(state.presentation?'Viewer':'');}
 function canField(){return ['Admin','PM','Lapangan'].indexOf(role())>=0;}
 function canManage(){return ['Admin','PM'].indexOf(role())>=0;}
@@ -244,11 +245,11 @@ function renderAuth(error){
   if(needsSetup){
     h += '<h2>Buat akun Administrator pertama</h2>'+
     '<p class="muted">Belum ada pengguna. Buat akun Admin pertama untuk memulai. '+
-    'Password minimal 12 karakter dan tidak boleh password yang umum dipakai.</p>'+
+    'Password minimal 6 karakter dan tidak boleh password yang umum dipakai.</p>'+
     '<form id="setup-form"><label>Nama lengkap</label><input name="name" required autocomplete="name">'+
     '<label style="margin-top:10px">Username</label><input name="username" required autocomplete="username" placeholder="mis. admin">'+
-    '<label style="margin-top:10px">Password (min. 12 karakter)</label><input name="password" type="password" required minlength="12" autocomplete="new-password">'+
-    '<label style="margin-top:10px">Ulangi password</label><input name="password2" type="password" required minlength="12" autocomplete="new-password">'+
+    '<label style="margin-top:10px">Password (min. 6 karakter)</label><input name="password" type="password" required minlength="6" autocomplete="new-password">'+
+    '<label style="margin-top:10px">Ulangi password</label><input name="password2" type="password" required minlength="6" autocomplete="new-password">'+
     '<p><button class="btn" style="width:100%">Buat Administrator &amp; Masuk</button></p></form>';
   } else {
     h += '<h2>Masuk</h2><form id="login-form">'+
@@ -353,7 +354,8 @@ function downloadText(filename,content,type){
   setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
 }
 function csvOf(headers,rows){
-  function c(v){var s=String(v==null?'':v);return /[",\n\r;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+  function c(v){var s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;
+    return /[",\n\r;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
   return '\uFEFF'+[headers].concat(rows).map(function(r){return r.map(c).join(',');}).join('\r\n')+'\r\n';
 }
 function parseCsvClient(text){
@@ -398,6 +400,7 @@ function readSpreadsheet(file){
       if(window.XLSX){run();return;}
       var js=document.createElement('script');
       js.src='https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js';
+      js.integrity='sha384-QCIdq2UMVEoSRhR3ZWZwdz2/pivLowr+eokFMdYyukq7qI26VYRxFa4Nl6FKetmL';js.crossOrigin='anonymous';
       js.onload=run;js.onerror=function(){reject(new Error('Pembaca Excel gagal dimuat. Simpan sebagai CSV lalu impor lagi.'));};
       document.head.appendChild(js);
     });
@@ -529,8 +532,11 @@ function initLeafletMap(sites){
   }
   if(window.L){build();return;}
   var css=document.createElement('link');css.rel='stylesheet';
-  css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(css);
+  css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+  css.integrity='sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H';css.crossOrigin='anonymous';
+  document.head.appendChild(css);
   var js=document.createElement('script');js.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+  js.integrity='sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH';js.crossOrigin='anonymous';
   js.onload=build;js.onerror=fallback;document.head.appendChild(js);
   setTimeout(function(){if(!window.L)fallback();},6000);
 }
@@ -569,12 +575,12 @@ function renderDashboard(){
       '<div class="bar"><i style="width:'+Math.min(100,k.overallProgress)+'%"></i></div>'+
       '<div class="muted">Bobot: Persiapan '+d.weights.persiapan+' · Instalasi '+d.weights.instalasi+
       ' · Pengujian '+d.weights.pengujian+' · Dokumentasi '+d.weights.dokumentasi+'</div></div>'+
-    '<div class="card kpi c3"><div class="lbl">Material terpasang</div><div class="num count" data-count="'+k.materialInstalled+'">0</div><div class="num" style="font-size:16px;color:var(--muted)">dari '+fmtNum(k.materialPlanned)+' unit</div><div style="display:none">'+fmtNum(k.materialInstalled)+
+    '<div class="card kpi c3"><div class="lbl">Material terpasang</div><div class="num count" data-count="'+k.materialInstalled+'">0</div><div class="num" style="font-size:16px;color:var(--muted)">dari '+fmtNum(k.materialPlanned)+' '+(k.materialSource==='matrix'?'sel matriks':'unit')+'</div><div style="display:none">'+fmtNum(k.materialInstalled)+
       ' <span style="font-size:16px;color:var(--muted)">/ '+fmtNum(k.materialPlanned)+'</span></div>'+
       '<div class="muted">'+(k.materialPlanned?fmtPct(k.materialInstalled/k.materialPlanned*100)+' dari rencana':'Belum ada data material')+'</div></div>'+
     '<div class="card kpi c4"><div class="lbl">Kelengkapan dokumen</div><div class="num count" data-count="'+k.docPercent+'" data-suffix="%">0%</div>'+
       '<div class="bar amber"><i style="width:'+Math.min(100,k.docPercent)+'%"></i></div>'+
-      '<div class="muted">'+fmtNum(k.docFilled)+' dari '+fmtNum(k.docTotal)+' slot (site × kategori A–I)</div></div></div>';
+      '<div class="muted">'+fmtNum(k.docFilled)+' dari '+fmtNum(k.docTotal)+' slot (site × '+(k.docSource==='checklist'?'dokumen A–G':'kategori A–I')+')</div></div></div>';
   var lastSnap=d.snapshots.length?d.snapshots[d.snapshots.length-1]:null;
   var deviasi=lastSnap?(lastSnap.actual_percent-lastSnap.planned_percent):0;
   var siteSelesai=d.sites.filter(function(x){return x.weighted>=100;}).length;
@@ -718,7 +724,7 @@ function renderDashboard(){
 
   // Snapshot + catatan mingguan
   h+='<div class="grid two"><div class="card"><h2>Snapshot mingguan</h2>';
-  if(canField()){
+  if(canManage()){
     h+='<form id="snap-form"><div class="form-grid">'+
       '<div><label>Label minggu</label><input name="week_label" required placeholder="mis. Minggu 3"></div>'+
       '<div><label>Tanggal</label><input name="week_date" type="date" required value="'+new Date().toISOString().slice(0,10)+'"></div>'+
@@ -739,7 +745,7 @@ function renderDashboard(){
     h+='</table></div>';
   } else h+='<p class="muted">Belum ada snapshot.</p>';
   h+='</div><div class="card"><h2>Catatan mingguan</h2>';
-  if(canField()){
+  if(canManage()){
     h+='<form id="note-form"><div class="form-grid"><div><label>Label minggu</label>'+
       '<input name="week_label" placeholder="mis. Minggu 3"></div>'+
       '<div class="wide"><label>Catatan</label><textarea name="content" rows="3" required></textarea></div></div>'+
@@ -808,7 +814,7 @@ function renderDashboard(){
 /* ================= monitoring ================= */
 function renderLaporan(data){
   var reports=data.reports||[];
-  var today=new Date().toISOString().slice(0,10);
+  var today=todayJakarta();
   var reported={};reports.forEach(function(r){if(String(r.report_date).slice(0,10)===today)reported[r.site_name]=1;});
   var done=Object.keys(reported).length,total=(state.sites||[]).length;
   var h='<div class="card hero"><div class="flex"><div><h2>Laporan Harian PIC</h2>'+
@@ -923,8 +929,8 @@ function mdUsersHtml(data){
         return '<option value="'+r[0]+'"'+(eu.role===r[0]?' selected':'')+'>'+r[1]+'</option>';}).join('')+'</select></div>'+
       '<div><label>Site PIC (Operator hanya lihat site ini)</label><select name="siteName"><option value="ALL"'+(!eu.site_name||eu.site_name==='ALL'?' selected':'')+'>— Semua site (ALL) —</option>'+
       (data.sites||[]).map(function(s){return '<option value="'+esc(s.name)+'"'+(eu.site_name===s.name?' selected':'')+'>'+esc(s.name)+'</option>';}).join('')+'</select></div>'+
-      '<div><label>Password awal (min. 6 karakter)'+(eu.id?' — kosongkan bila tidak diganti':'')+'</label>'+
-      '<input name="password" type="password" '+(eu.id?'':'required ')+'minlength="6" autocomplete="new-password"></div></div>'+
+      '<div><label>Password/PIN awal (Operator min. 4, peran lain min. 6)'+(eu.id?' — kosongkan bila tidak diganti':'')+'</label>'+
+      '<input name="password" type="password" '+(eu.id?'':'required ')+'minlength="4" autocomplete="new-password"></div></div>'+
       '<button class="btn small">'+(eu.id?'Simpan perubahan pengguna':'Tambah pengguna')+'</button> '+
       '<button type="button" class="btn secondary small" onclick="App.cancelUserForm()">Batal</button></form>';
   }
@@ -1082,7 +1088,7 @@ function renderFiles(data){
       '<span class="muted">Maks. '+fmtSize(data.maxFileBytes)+' per file, tersimpan di penyimpanan berkas.</span></div>';
     var folders=Object.keys(subfolders).sort();
     if(folders.length)h+='<div class="folder-grid" style="margin-top:12px">'+folders.map(function(name){
-      return '<button class="folder" onclick="App.fileOpenFolder(\''+esc(name).replace(/'/g,"\\'")+'\')">📁<strong>'+esc(name)+'</strong></button>';
+      return '<button class="folder" data-folder="'+esc(name)+'" onclick="App.fileOpenFolder(this.getAttribute(\'data-folder\'))">📁<strong>'+esc(name)+'</strong></button>';
     }).join('')+'</div>';
     if(here.length){
       h+='<h3>File di folder ini</h3><div class="table-wrap"><table><tr>'+(state.pickMode?'<th></th>':'')+
@@ -1299,7 +1305,7 @@ function renderMonMaterial(data){
     '<div><label>&nbsp;</label><div class="flex">'+
     '<button class="btn secondary small" onclick="App.matMulti()">'+(state.matMultiMode?'Selesai pilih':'Pilih beberapa sel')+'</button>'+
     '<button class="btn secondary small" onclick="App.exportMaterial()">Unduh Excel</button>'+
-    (canField()?'<button class="btn small" onclick="App.addMaterialItem()">+ Tambah item</button>':'')+'</div></div></div>';
+    (canManage()?'<button class="btn small" onclick="App.addMaterialItem()">+ Tambah item</button>':'')+'</div></div></div>';
   if(state.matMultiMode){
     h+='<div class="flex"><span class="muted">Klik sel untuk memilih, lalu terapkan status:</span>'+
       '<select id="mat-bulk-status" style="width:auto"><option value="OK">OK — Sudah terkirim</option>'+
@@ -1370,7 +1376,7 @@ function renderMonDokumen(data){
 /* ================= TIMEPLAN ================= */
 function taskStatus(t){
   if(t.status)return t.status;
-  var today=new Date().toISOString().slice(0,10);
+  var today=todayJakarta();
   if(Number(t.progress)>=100||t.actual_end)return 'Selesai';
   if(t.planned_end&&t.planned_end<today)return 'Terlambat';
   if(t.actual_start||Number(t.progress)>0)return 'Berjalan';
@@ -1609,12 +1615,13 @@ var App={
     toast('Mengambil berkas…');
     api('documentDownload',{id:id}).then(function(r){
       var box=$('modal-box');
-      var dataUrl='data:'+(r.mime||'application/octet-stream')+';base64,'+r.base64;
+      var mime=/^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/.test(String(r.mime||'').toLowerCase())?String(r.mime).toLowerCase():'application/octet-stream';
+      var dataUrl='data:'+mime+';base64,'+r.base64;
       var inner;
-      if((r.mime||'').indexOf('image/')===0)inner='<div style="background:#eef2f5;border-radius:14px;padding:14px;margin-top:14px;text-align:center"><img src="'+dataUrl+'" alt="'+esc(r.name)+'" style="max-height:72vh;width:auto;max-width:100%"></div>';
-      else if(r.mime==='application/pdf'||r.mime==='text/html'||(r.mime||'').indexOf('text/')===0)
-        inner='<div style="background:#eef2f5;border-radius:14px;padding:14px;margin-top:14px"><iframe src="'+dataUrl+'" style="height:72vh;width:100%;border-radius:8px;background:#fff" title="Pratinjau"></iframe></div>';
-      else inner='<p class="muted">Pratinjau tidak tersedia untuk jenis berkas ini ('+esc(r.mime||'-')+'). Gunakan tombol Unduh.</p>';
+      if(['image/png','image/jpeg','image/gif','image/webp','image/svg+xml'].indexOf(mime)>=0)inner='<div style="background:#eef2f5;border-radius:14px;padding:14px;margin-top:14px;text-align:center"><img src="'+dataUrl+'" alt="'+esc(r.name)+'" style="max-height:72vh;width:auto;max-width:100%"></div>';
+      else if(['application/pdf','text/html','text/plain','text/csv'].indexOf(mime)>=0)
+        inner='<div style="background:#eef2f5;border-radius:14px;padding:14px;margin-top:14px"><iframe sandbox="" src="'+dataUrl+'" style="height:72vh;width:100%;border-radius:8px;background:#fff" title="Pratinjau"></iframe></div>';
+      else inner='<p class="muted">Pratinjau tidak tersedia untuk jenis berkas ini ('+esc(mime)+'). Gunakan tombol Unduh.</p>';
       box.innerHTML='<div class="flex"><h2 style="margin:0">'+esc(r.name)+'</h2><span class="spacer"></span>'+
         '<button class="btn secondary small" onclick="App.closeModal()">✕</button></div>'+inner+
         '<div class="flex" style="margin-top:16px;justify-content:flex-end">'+
@@ -1788,9 +1795,11 @@ var App={
   },
   exportMaterial:function(){
     var cells=state._matCells||{};
-    var headers=['Item'].concat(state.sites.map(function(s){return s.name;}));
-    var rows=state._mat.items.map(function(name){
-      return [name].concat(state.sites.map(function(s){return cells[name+'|'+s.id]||'';}));});
+    var sites=state.sites.filter(function(s){return !state.matSite||String(s.id)===String(state.matSite);});
+    var items=state._mat.items.filter(function(n){return !state.matSearch||n.toLowerCase().indexOf(state.matSearch.toLowerCase())>=0;});
+    var headers=['Item'].concat(sites.map(function(s){return s.name;}));
+    var rows=items.map(function(name){
+      return [name].concat(sites.map(function(s){return cells[name+'|'+s.id]||'';}));});
     downloadText('monitoring-material.csv',csvOf(headers,rows));toast('Excel (CSV) material diunduh.');
   },
   /* monitoring dokumen */
@@ -1812,10 +1821,11 @@ var App={
   },
   exportDocCheck:function(){
     var cells=state._docCells||{};
-    var headers=['Kelompok','Dokumen'].concat(state.sites.map(function(s){return s.name;}));
+    var sites=state.sites.filter(function(s){return !state.docCheckSite||String(s.id)===String(state.docCheckSite);});
+    var headers=['Kelompok','Dokumen'].concat(sites.map(function(s){return s.name;}));
     var rows=[];
-    DOC_GROUPS.forEach(function(g){g[2].forEach(function(doc){
-      rows.push([g[0]+'. '+g[1],doc].concat(state.sites.map(function(s){return cells[s.id+'|'+g[0]+'|'+doc]||'';})));
+    DOC_GROUPS.forEach(function(g){g[2].filter(function(doc){return !state.docCheckSearch||doc.toLowerCase().indexOf(state.docCheckSearch.toLowerCase())>=0;}).forEach(function(doc){
+      rows.push([g[0]+'. '+g[1],doc].concat(sites.map(function(s){return cells[s.id+'|'+g[0]+'|'+doc]||'';})));
     });});
     downloadText('monitoring-dokumen.csv',csvOf(headers,rows));toast('Excel (CSV) dokumen diunduh.');
   },
@@ -1834,7 +1844,10 @@ var App={
     $('modal').style.display='flex';
   },
   exportTimeplan:function(){
-    var rows=(state._tasks||[]).map(function(t){
+    var siteIds={};(state._tp?state._tp.sites:state.sites).filter(function(s){
+      return (!state.tpArea||s.area===state.tpArea)&&(!state.tpRegion||s.region===state.tpRegion)&&
+        (!state.tpTeam||String(s.team_id)===String(state.tpTeam));}).forEach(function(s){siteIds[s.id]=1;});
+    var rows=(state._tasks||[]).filter(function(t){return !t.site_id||siteIds[t.site_id];}).map(function(t){
       return [t.site_name||'',t.title,taskStatus(t),t.planned_start,t.planned_end,t.progress,t.notes];});
     downloadText('timeplan.csv',csvOf(['Site','Kegiatan','Status','Mulai','Selesai','Progres %','Catatan'],rows));
     toast('Excel (CSV) timeplan diunduh.');
