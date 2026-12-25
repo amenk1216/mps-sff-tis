@@ -702,13 +702,13 @@
   </style>
 
 <script>
-/* Shim: template GAS persis, backend diganti API MPS FSS-TIS (database nyambung) */
+/* Penghubung template PIC ke aplikasi MPS FSS-TIS */
 window.google={script:{run:null}};
 function _api(action,data){return fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:action},data||{}))}).then(function(r){return r.json();});}
 function _runner(){var ok=null,fail=null;var o={withSuccessHandler:function(f){ok=f;return o;},withFailureHandler:function(f){fail=f;return o;}};
 function done(p){p.then(function(r){if(ok)ok(r);}).catch(function(e){if(fail)fail(e);else if(ok)ok({success:false,error:e.message});});}
 /* SATU pola refresh untuk SEMUA simpan/hapus: ambil ulang sites+BoQ+riwayat+user
-   dari database, jadi tabel/dashboard tidak pernah kosong/menunggu muat ulang manual. */
+   dari aplikasi, jadi tabel/dashboard tidak pernah kosong/menunggu muat ulang manual. */
 function _refresh(extra){return Promise.all([_api('sites'),_api('dailyReports'),_api('boqAll'),_api('users',{}).catch(function(){return{users:[]};})]).then(function(r){
 if(!r[0]||r[0].error||!Array.isArray(r[0].sites))return{success:false,error:(r[0]&&r[0].error)||'Sesi berakhir, login lagi.'};
 var master={},byId={};(r[0].sites||[]).forEach(function(x){byId[x.id]=x.name;master[x.name]={po:x.po_name||'PO-FSS-TIS 2026',sow:x.sow||'Instalasi Fire Suppression System (FSS) TIS',telegramChatId:x.telegram_chat_id||'',targetKurvaS:[],devices:[]};});
@@ -735,9 +735,8 @@ o.simpanAkunUser=function(pl){if(pl.pin&&pl.pin.indexOf('terenkripsi')>=0)pl.pin
 o.hapusAkunUser=function(username){done(_api('users',{}).then(function(u){var t=(u.users||[]).filter(function(x){return x.username===String(username).toLowerCase();})[0];if(!t)return{success:false,error:'User tidak ditemukan'};return _api('userDelete',{id:t.id}).then(function(r){if(r.error)return{success:false,error:r.error};return _refresh();});}));};
 o.saveAdminDeviceConfig=function(pl){done(_siteByName(pl.lokasi).then(function(site){if(!site)throw new Error('Site tidak ditemukan');return _api('boqSave',{site_id:site.id,items:(pl.devices||[]).map(function(d){return{number:d.no,name:d.name,target:d.target,category:d.category,weight:d.bobot,is_header:!!d.isHeader};})});}).then(function(r){if(!r.ok)return{success:false,error:r.error||'Gagal menyimpan BoQ'};return _refresh();}));};
 o.sendToTelegramBackend=function(text,siteName){done(_api('telegramSend',{text:text,site_name:siteName}).then(function(r){return r&&r.ok?{success:true}:{success:false,error:(r&&r.error)||'Gagal kirim Telegram'};}));};
-/* Target Kurva-S per site belum punya tabel di database (weekly_targets global),
-   jadi tidak disimpan diam-diam dan tidak ditolak dengan pesan MPS. */
-o.saveBaselineCurveData=function(){done(Promise.resolve({success:false,error:'Target Kurva-S per site belum ada tabelnya di database, jadi belum bisa disimpan dari PIC. Perlu keputusan Armend: target per site atau satu target global.'}));};
+/* Target Kurva-S per site belum bisa disimpan, jadi tidak disimpan diam-diam. */
+o.saveBaselineCurveData=function(){done(Promise.resolve({success:false,error:'Target Kurva-S per site belum bisa disimpan dari PIC. Perlu keputusan Armend: target per site atau satu target global.'}));};
 return o;}
 Object.defineProperty(window.google.script,'run',{get:function(){return _runner();}});
 </script>
@@ -755,193 +754,6 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     <div id="modalButtons" class="modal-btns"></div>
   </div>
 </div>
-
-<!-- =======================================================================
-     MOCK SERVER OTOMATIS UNTUK PREVIEW (TIDAK AKTIF SAAT DI GOOGLE APPS SCRIPT)
-     ======================================================================= -->
-<script>
-  if (typeof google === 'undefined' || !google.script) {
-    console.warn("⚠️ Menjalankan Project FSS TIS dalam Mode Preview (Mock Server).");
-    const mockData = {
-      master: {
-        "TTC TB. SIMATUPANG": {
-          po: "PO-FSS-TIF-2026-001",
-          sow: "Instalasi Fire Suppression System (FSS) IG-541 & Integrasi TIF",
-          telegramChatId: "-1003974263864",
-          targetKurvaS: [1.5, 4.2, 8.8, 15.4, 24.0, 35.5, 48.0, 61.5, 74.0, 86.5, 95.0, 100],
-          devices: [
-            { no: "A", name: "FIRE SUPPRESSION SYSTEM (FSS TIS)", target: 0, category: "FSS", bobot: 0, isHeader: true },
-            { no: "1", name: "Mechanical Equipment & Silinder IG-541", target: 19, category: "FSS", bobot: 42.50, isHeader: false },
-            { no: "2", name: "Instalasi Pipa Seamless Schedule 40 & Nozzle", target: 24, category: "FSS", bobot: 24.50, isHeader: false },
-            { no: "B", name: "DETECTION & CONTROL PANEL (EWS)", target: 0, category: "EWS", bobot: 0, isHeader: true },
-            { no: "3", name: "Master Control Fire Alarm (MCFA) & Smoke Detector", target: 16, category: "EWS", bobot: 25.00, isHeader: false },
-            { no: "C", name: "PERLENGKAPAN KESELAMATAN (APD)", target: 0, category: "APD", bobot: 0, isHeader: true },
-            { no: "4", name: "Baju Tahan Api & Breathing Apparatus (SCBA)", target: 5, category: "APD", bobot: 8.00, isHeader: false }
-          ]
-        },
-        "TTC SOLO BARU": {
-          po: "PO-FSS-TIF-2026-002",
-          sow: "Pengadaan & Instalasi Fire Suppression System Ruang Server TIF",
-          telegramChatId: "-1003974263864",
-          targetKurvaS: [2.0, 6.0, 14.0, 25.0, 40.0, 56.0, 72.0, 88.0, 100],
-          devices: [
-            { no: "A", name: "FIRE SUPPRESSION SYSTEM (FSS)", target: 0, category: "FSS", bobot: 0, isHeader: true },
-            { no: "1", name: "Tabung Clean Agent & Manifold", target: 10, category: "FSS", bobot: 60.00, isHeader: false },
-            { no: "2", name: "Panel Control & Sensor Asap", target: 12, category: "EWS", bobot: 30.00, isHeader: false },
-            { no: "3", name: "Safety Kit & APD Standar TIF", target: 4, category: "APD", bobot: 10.00, isHeader: false }
-          ]
-        }
-      },
-      history: [
-        {
-          rowIdx: 4, tanggal: "2026-12-08", mingguKe: 4, hariKe: 2,
-          lokasiProject: "TTC TB. SIMATUPANG", progress: "22.15%",
-          aktivitas: "1. Instalasi pipa utama Schedule 40 area ruang baterai\n2. Pemasangan bracket manifold silinder IG-541",
-          rencanaBesok: "1. Hydrotest jalur pipa\n2. Penarikan kabel sensor ke panel MCFA",
-          kendala: "Akses ruang server terbatas pada jam operasional",
-          solusi: "Koordinasi izin kerja malam bersama PIC TIF Site",
-          picIncharge: "admin", jumlahTim: 4,
-          stagesDataJson: {
-            "Mechanical Equipment & Silinder IG-541": 5,
-            "Instalasi Pipa Seamless Schedule 40 & Nozzle": 6,
-            "Master Control Fire Alarm (MCFA) & Smoke Detector": 3,
-            "Baju Tahan Api & Breathing Apparatus (SCBA)": 0
-          }
-        },
-        {
-          rowIdx: 3, tanggal: "2026-12-01", mingguKe: 3, hariKe: 2,
-          lokasiProject: "TTC TB. SIMATUPANG", progress: "12.80%",
-          aktivitas: "1. Mobilisasi material silinder & pipa FSS\n2. Marking titik nozzle dan detector",
-          rencanaBesok: "Mulai instalasi bracket utama",
-          kendala: "-", solusi: "-",
-          picIncharge: "admin", jumlahTim: 3,
-          stagesDataJson: {
-            "Mechanical Equipment & Silinder IG-541": 3,
-            "Instalasi Pipa Seamless Schedule 40 & Nozzle": 3,
-            "Master Control Fire Alarm (MCFA) & Smoke Detector": 2,
-            "Baju Tahan Api & Breathing Apparatus (SCBA)": 0
-          }
-        },
-        {
-          rowIdx: 2, tanggal: "2026-11-24", mingguKe: 2, hariKe: 1,
-          lokasiProject: "TTC TB. SIMATUPANG", progress: "5.20%",
-          aktivitas: "1. Kick-off lapangan & safety induction TIF\n2. Survei jalur pemipaan FSS",
-          rencanaBesok: "Delivery material tahap 1",
-          kendala: "-", solusi: "-",
-          picIncharge: "admin", jumlahTim: 3,
-          stagesDataJson: {
-            "Mechanical Equipment & Silinder IG-541": 1,
-            "Instalasi Pipa Seamless Schedule 40 & Nozzle": 1,
-            "Master Control Fire Alarm (MCFA) & Smoke Detector": 1,
-            "Baju Tahan Api & Breathing Apparatus (SCBA)": 0
-          }
-        }
-      ],
-      users: [
-        { username: "admin", pin: "1234", role: "Super Admin", lokasiAkses: "ALL" },
-        { username: "pic_tif", pin: "2026", role: "PIC Lapangan", lokasiAkses: "TTC TB. SIMATUPANG" }
-      ]
-    };
-
-    const createRunner = (successCb, failureCb) => new Proxy({}, {
-      get(t, prop) {
-        if (prop === 'withSuccessHandler') return (cb) => createRunner(cb, failureCb);
-        if (prop === 'withFailureHandler') return (cb) => createRunner(successCb, cb);
-        return function(...args) {
-          setTimeout(() => {
-            try {
-              let res = { success: true };
-              if (prop === 'loginSistem') {
-                const u = mockData.users.find(x => x.username.toLowerCase() === String(args[0]).toLowerCase() && x.pin === String(args[1]));
-                if (u) res = { success: true, user: u.username, role: u.role, lokasiAkses: u.lokasiAkses };
-                else if (String(args[0]).toLowerCase() === 'superuser' && String(args[1]) === 'super99') {
-                  res = { success: true, user: 'Superuser Master', role: 'Super Admin', lokasiAkses: 'ALL' };
-                } else {
-                  res = { success: false, error: 'Username atau PIN salah! (Demo Preview: admin / 1234)' };
-                }
-              } else if (prop === 'getInitialAppData') {
-                res = { success: true, masterData: mockData.master, history: mockData.history, usersList: mockData.users };
-              } else if (prop === 'submitDailyReport') {
-                const p = args[0];
-                if (p.rowIdx) {
-                  const idx = mockData.history.findIndex(h => h.rowIdx === p.rowIdx);
-                  if (idx !== -1) mockData.history[idx] = { ...p };
-                } else {
-                  p.rowIdx = mockData.history.length + 2;
-                  mockData.history.unshift({ ...p });
-                }
-                const reportText =
-                  `*DAILY REPORT WORK PROGRESS — PROJECT FSS TIS*\n` +
-                  `📁 *Nama Project:* ${p.namaPo}\n` +
-                  `📍 *Lokasi/Site:* ${p.lokasiProject}\n` +
-                  `📄 *Scope Of Work:* ${p.sowMeta}\n` +
-                  `📅 *Waktu:* Tanggal ${p.tanggal} (Minggu Ke-${p.mingguKe}, Hari Ke-${p.hariKe})\n` +
-                  `👷‍♂️ *Tim Onsite:* ${p.jumlahTim} Org (PIC: ${p.picIncharge})\n` +
-                  `📊 *Progres Aktual Terkini:* ${p.progress}\n\n` +
-                  `*Aktivitas Hari Ini:*\n${p.aktivitas}\n\n` +
-                  `*Rencana Besok:*\n${p.rencanaBesok}\n\n` +
-                  `⚠️ *Kendala Lapangan:*\n${p.kendala}\n\n` +
-                  `💡 *Solusi / Tindak Lanjut:*\n${p.solusi}\n\nTerima Kasih.`;
-                res = { success: true, history: mockData.history, reportText };
-              } else if (prop === 'hapusLaporanHarianBaris') {
-                mockData.history = mockData.history.filter(h => h.rowIdx !== args[0]);
-                res = { success: true, history: mockData.history };
-              } else if (prop === 'hapusAkunUser') {
-                mockData.users = mockData.users.filter(x => x.username !== args[0]);
-                res = { success: true, usersList: mockData.users };
-              } else if (prop === 'simpanAkunUser') {
-                const u = args[0];
-                const existing = mockData.users.find(x => x.username.toLowerCase() === u.username.toLowerCase());
-                if (existing) {
-                  existing.pin = u.pin; existing.role = u.role; existing.lokasiAkses = u.lokasiAkses;
-                } else {
-                  mockData.users.push({ username: u.username, pin: u.pin, role: u.role, lokasiAkses: u.lokasiAkses });
-                }
-                res = { success: true, usersList: mockData.users };
-              } else if (prop === 'simpanProyekBaru') {
-                const p = args[0];
-                if (p.isEditMode) {
-                  if (p.lokasi !== p.oldLokasiKey) {
-                    mockData.master[p.lokasi] = mockData.master[p.oldLokasiKey];
-                    delete mockData.master[p.oldLokasiKey];
-                  }
-                  mockData.master[p.lokasi].po = p.po;
-                  mockData.master[p.lokasi].sow = p.sow;
-                  mockData.master[p.lokasi].telegramChatId = p.chatId;
-                } else {
-                  mockData.master[p.lokasi] = {
-                    po: p.po, sow: p.sow, telegramChatId: p.chatId,
-                    targetKurvaS: new Array(24).fill(0), devices: []
-                  };
-                }
-                res = { success: true, masterData: mockData.master };
-              } else if (prop === 'hapusProyekSite') {
-                delete mockData.master[args[0]];
-                res = { success: true, masterData: mockData.master };
-              } else if (prop === 'saveBaselineCurveData') {
-                if (mockData.master[args[0].lokasi]) {
-                  mockData.master[args[0].lokasi].targetKurvaS = args[0].baseline;
-                }
-                res = { success: true, masterData: mockData.master };
-              } else if (prop === 'saveAdminDeviceConfig') {
-                if (mockData.master[args[0].lokasi]) {
-                  mockData.master[args[0].lokasi].devices = args[0].devices;
-                }
-                res = { success: true, masterData: mockData.master };
-              } else if (prop === 'sendToTelegramBackend') {
-                res = { success: true };
-              }
-              if (successCb) successCb(res);
-            } catch (err) {
-              if (failureCb) failureCb(err);
-            }
-          }, 450);
-        };
-      }
-    });
-    window.google = { script: { run: createRunner(null, null) } };
-  }
-</script>
 
 <!-- =======================================================================
      HALAMAN LOGIN PORTAL PROJECT FSS TIS
@@ -1287,8 +1099,19 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
   /**
    * Escape karakter kutip agar aman saat digunakan pada atribut HTML
    */
-  function escAttr(str) {
-    return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+  /* Escape menyeluruh anti stored-XSS: semua data (site, BoQ, laporan,
+     riwayat, user) yang masuk innerHTML wajib lewat escHtml (teks) atau
+     escAttr (atribut). escJsStr khusus string JS di dalam onclick. */
+  function escHtml(str) {
+    return String(str == null ? "" : str).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function escAttr(str) { return escHtml(str); }
+  function escJsStr(str) {
+    return escHtml(String(str == null ? "" : str)
+      .replace(/\\/g, "\\\\").replace(/'/g, "\\'")
+      .replace(/\r/g, "\\r").replace(/\n/g, "\\n"));
   }
 
   /**
@@ -1331,7 +1154,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
       mTitle.className = 'modal-title confirm';
       mTitle.style.color = '';
       mTitle.innerText = title;
-      mText.innerHTML = text;
+      mText.innerText = text;
       btnContainer.innerHTML = `
         <button type="button" class="modal-btn modal-btn-cancel" id="modalCancelBtn">BATAL</button>
         <button type="button" class="modal-btn modal-btn-danger" id="modalConfirmBtn">YA, LANJUTKAN!</button>
@@ -1350,7 +1173,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
   }
 
   /**
-   * Utilitas salin teks yang aman di dalam iFrame Google Apps Script
+   * Utilitas salin teks laporan
    */
   function salinTeksLaporan() {
     if (!teksLaporanGlobal) return showToast("Belum ada teks laporan.", "error");
@@ -1479,7 +1302,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
               document.getElementById("loginView").style.display = "block";
               showToast("Sesi berakhir, login lagi sekali. Site kamu tampil lagi setelah login.", "info");
             }
-          }).catch(function(){ showToast("Koneksi server gagal, coba muat ulang halaman.", "error"); });
+          }).catch(function(){ showToast("Koneksi gagal, coba muat ulang halaman.", "error"); });
         }
       } catch (e) {
         localStorage.removeItem('fss_tif_session');
@@ -1508,7 +1331,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     }
 
     t.style.borderLeft = `5px solid ${borderColor}`;
-    t.innerHTML = `<span>${icon}</span> <span>${msg}</span>`;
+    t.innerHTML = `<span>${icon}</span> <span>${escHtml(msg)}</span>`;
     cont.appendChild(t);
     setTimeout(() => {
       t.style.opacity = '0';
@@ -1551,7 +1374,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     }).withFailureHandler(() => {
       btn.innerHTML = originalText;
       btn.disabled = false;
-      showToast("Koneksi server gagal.", "error");
+      showToast("Koneksi gagal.", "error");
     }).loginSistem(user, pin);
   }
 
@@ -1615,7 +1438,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
         populateDropdowns();
         renderProjectList();
         renderUserManagement();
-        showToast("Sinkronisasi Database FSS TIS Berhasil.", "success");
+        showToast("Data FSS TIS berhasil dimuat.", "success");
 
         const selForm = document.getElementById('lokasiProject');
         if (selForm.options.length >= 2 && !selForm.value) {
@@ -1645,7 +1468,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
       el.innerHTML = `<option value="${defaultVal}" ${id !== 'dbSiteFilter' ? 'disabled' : ''} selected>${defaultTxt}</option>`;
       const listToUse = (id === 'adminSiteSelect') ? siteKeys : allowedSites;
       listToUse.forEach(loc => {
-        el.innerHTML += `<option value="${escAttr(loc)}">${loc}</option>`;
+        el.innerHTML += `<option value="${escAttr(loc)}">${escHtml(loc)}</option>`;
       });
 
       if (prevVal && Array.from(el.options).some(o => o.value === prevVal)) {
@@ -1657,7 +1480,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     if (elUserLoc) {
       elUserLoc.innerHTML = '<option value="ALL">ALL (Semua Site)</option>';
       siteKeys.forEach(loc => {
-        elUserLoc.innerHTML += `<option value="${escAttr(loc)}">${loc}</option>`;
+        elUserLoc.innerHTML += `<option value="${escAttr(loc)}">${escHtml(loc)}</option>`;
       });
     }
   }
@@ -1707,7 +1530,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
       const devicesInCat = proj.devices.filter(d => d.category === catObj.key);
       if (devicesInCat.length === 0) return;
 
-      let html = `<div class="category-header ${catObj.class}">${catObj.title}</div>`;
+      let html = `<div class="category-header ${escAttr(catObj.class)}">${escHtml(catObj.title)}</div>`;
       html += `<div class="table-responsive"><table style="margin-bottom:0;"><thead><tr>
                  <th style="background:transparent; text-align:left;">Komponen Pekerjaan / Material</th>
                  <th style="width:75px; text-align:center; background:transparent;">Bobot(%)</th>
@@ -1719,19 +1542,19 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
         const isHeader = String(dev.isHeader) === "true" || dev.isHeader === true;
         if (isHeader) {
           html += `<tr style="background: rgba(251, 191, 36, 0.06);">
-                     <td colspan="4" style="color:var(--text-gold); font-weight:900; letter-spacing:0.5px;">${dev.no ? dev.no + '. ' : ''}${dev.name}</td>
+                     <td colspan="4" style="color:var(--text-gold); font-weight:900; letter-spacing:0.5px;">${escHtml(dev.no ? dev.no + '. ' : '')}${escHtml(dev.name)}</td>
                    </tr>`;
         } else {
           const prevVal = prevData[dev.name] !== undefined ? prevData[dev.name] : 0;
           html += `<tr>
-                     <td style="padding-left: 20px;">${dev.no ? dev.no + '. ' : ''}${dev.name}</td>
-                     <td style="text-align:center; font-weight:bold; color:var(--text-muted);">${dev.bobot}%</td>
-                     <td style="text-align:center; color:var(--text-gold); font-weight:bold;">${dev.target}</td>
+                     <td style="padding-left: 20px;">${escHtml(dev.no ? dev.no + '. ' : '')}${escHtml(dev.name)}</td>
+                     <td style="text-align:center; font-weight:bold; color:var(--text-muted);">${escHtml(dev.bobot)}%</td>
+                     <td style="text-align:center; color:var(--text-gold); font-weight:bold;">${escHtml(dev.target)}</td>
                      <td style="text-align:center;">
                        <input type="number" step="0.01" class="matrix-input input-qty"
-                         data-cat="${catObj.key}" data-dev="${escAttr(dev.name)}"
-                         data-tgt="${dev.target}" data-bobot="${dev.bobot}"
-                         value="${prevVal}" min="0" max="${dev.target}">
+                         data-cat="${escAttr(catObj.key)}" data-dev="${escAttr(dev.name)}"
+                         data-tgt="${escAttr(dev.target)}" data-bobot="${escAttr(dev.bobot)}"
+                         value="${escAttr(prevVal)}" min="0" max="${escAttr(dev.target)}">
                      </td>
                    </tr>`;
         }
@@ -1745,7 +1568,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     const logToEdit = dbCache_History.find(r => r.rowIdx === rowIdx);
     if (!logToEdit) return showToast("Data laporan tidak ditemukan.", "error");
 
-    customConfirm("MODE REVISI DATA", `Yakin ingin mengedit data laporan tanggal <b>${logToEdit.tanggal}</b>?`).then(yakin => {
+    customConfirm("MODE REVISI DATA", `Yakin ingin mengedit data laporan tanggal ${logToEdit.tanggal}?`).then(yakin => {
       if (!yakin) return;
 
       activeEditRowIdx = rowIdx;
@@ -1960,12 +1783,12 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
 
       card.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span class="summary-badge ${badgeClass}">${progStr}</span>
+          <span class="summary-badge ${escAttr(badgeClass)}">${escHtml(progStr)}</span>
           <span style="color:var(--primary-accent); font-weight:900;">›</span>
         </div>
-        <div class="summary-title">${locKey}</div>
-        <div class="summary-sub" style="color: var(--text-gold); font-weight: 700; margin-top: 8px;">📅 ${waktuText}</div>
-        <div class="summary-sub" style="color: #fb7185; font-weight: 700;">👤 PIC: ${picText}</div>
+        <div class="summary-title">${escHtml(locKey)}</div>
+        <div class="summary-sub" style="color: var(--text-gold); font-weight: 700; margin-top: 8px;">📅 ${escHtml(waktuText)}</div>
+        <div class="summary-sub" style="color: #fb7185; font-weight: 700;">👤 PIC: ${escHtml(picText)}</div>
       `;
       wrapper.appendChild(card);
     });
@@ -2009,10 +1832,10 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
       }
 
       terfilter.forEach(r => {
-        const det = String(r.aktivitas || "-").replace(/\n/g, '<br>');
-        const plan = String(r.rencanaBesok || "-").replace(/\n/g, '<br>');
-        const kendalaText = r.kendala && r.kendala !== "-" ? `<div style="color:#fb7185; margin-bottom:6px;">⚠️ <b>Kendala:</b><br>${String(r.kendala).replace(/\n/g, '<br>')}</div>` : '';
-        const solusiText = r.solusi && r.solusi !== "-" ? `<div style="color:#34d399;">💡 <b>Solusi:</b><br>${String(r.solusi).replace(/\n/g, '<br>')}</div>` : '';
+        const det = escHtml(r.aktivitas || "-").replace(/\n/g, '<br>');
+        const plan = escHtml(r.rencanaBesok || "-").replace(/\n/g, '<br>');
+        const kendalaText = r.kendala && r.kendala !== "-" ? `<div style="color:#fb7185; margin-bottom:6px;">⚠️ <b>Kendala:</b><br>${escHtml(r.kendala).replace(/\n/g, '<br>')}</div>` : '';
+        const solusiText = r.solusi && r.solusi !== "-" ? `<div style="color:#34d399;">💡 <b>Solusi:</b><br>${escHtml(r.solusi).replace(/\n/g, '<br>')}</div>` : '';
         const kendalaSolusiCol = (kendalaText || solusiText) ? `${kendalaText}${solusiText}` : '<span style="color:var(--text-muted);">- Nihil -</span>';
 
         const roleLower = (sessionData.role || "").toLowerCase();
@@ -2031,16 +1854,16 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
         }
 
         const btnEditHtml = hakEdit
-          ? `<button type="button" class="btn-action-sm" style="background:var(--text-gold); color:#1f1116; width:100%; margin-bottom:5px;" onclick="aktifkanModeEditLaporan(${r.rowIdx})">📝 EDIT</button>`
+          ? `<button type="button" class="btn-action-sm" style="background:var(--text-gold); color:#1f1116; width:100%; margin-bottom:5px;" onclick="aktifkanModeEditLaporan(${Number(r.rowIdx) || 0})">📝 EDIT</button>`
           : `<span style="font-size:10px; color:var(--text-muted); display:block; text-align:center;">Terkunci</span>`;
         const btnDelHtml = hakHapus
-          ? `<button type="button" class="btn-action-sm" style="background:var(--danger-color); color:#fff; width:100%;" onclick="eksekusiHapusLaporan(${r.rowIdx})">🗑️ HAPUS</button>`
+          ? `<button type="button" class="btn-action-sm" style="background:var(--danger-color); color:#fff; width:100%;" onclick="eksekusiHapusLaporan(${Number(r.rowIdx) || 0})">🗑️ HAPUS</button>`
           : '';
 
         tbody.innerHTML += `<tr>
-          <td><b>${r.tanggal}</b><br><span style="font-size:10px; color:var(--text-muted);">Wk ${r.mingguKe}, H ${r.hariKe}</span></td>
-          <td><b>${r.lokasiProject}</b><br><span style="font-size:10px; color:var(--text-muted);">PIC: ${r.picIncharge}</span></td>
-          <td style="color:var(--text-gold); font-weight:900; font-size:14px; text-align:center;">${r.progress}</td>
+          <td><b>${escHtml(r.tanggal)}</b><br><span style="font-size:10px; color:var(--text-muted);">Wk ${escHtml(r.mingguKe)}, H ${escHtml(r.hariKe)}</span></td>
+          <td><b>${escHtml(r.lokasiProject)}</b><br><span style="font-size:10px; color:var(--text-muted);">PIC: ${escHtml(r.picIncharge)}</span></td>
+          <td style="color:var(--text-gold); font-weight:900; font-size:14px; text-align:center;">${escHtml(r.progress)}</td>
           <td style="font-size:12px;">${det}</td>
           <td style="font-size:12px;">${plan}</td>
           <td style="font-size:11px;">${kendalaSolusiCol}</td>
@@ -2071,11 +1894,11 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
       const pctFull = totalBobotKategori > 0 ? Math.min(100, (capaianKategori / totalBobotKategori) * 100) : 0;
       container.innerHTML += `
         <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:5px; margin-top:14px; text-transform:uppercase; font-weight:800;">
-          <span style="color:${cat.color};">${cat.title}</span>
+          <span style="color:${escAttr(cat.color)};">${escHtml(cat.title)}</span>
           <span style="color:var(--text-heading);">${capaianKategori.toFixed(2)}% / ${totalBobotKategori.toFixed(2)}%</span>
         </div>
         <div style="background:rgba(0,0,0,0.18); border-radius:10px; height:12px; border:1px solid var(--border-color); overflow:hidden;">
-          <div style="background:${cat.color}; height:100%; width:${pctFull}%; transition:width 0.8s ease; border-radius:10px;"></div>
+          <div style="background:${escAttr(cat.color)}; height:100%; width:${pctFull}%; transition:width 0.8s ease; border-radius:10px;"></div>
         </div>`;
     });
   }
@@ -2326,20 +2149,20 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     siteKeys.forEach(loc => {
       const p = dbCache_Master[loc];
       tbody.innerHTML += `<tr>
-        <td><b>${loc}</b></td>
-        <td>${p.po}</td>
-        <td>${p.sow}</td>
-        <td style="font-family:monospace;">${p.telegramChatId || '-'}</td>
+        <td><b>${escHtml(loc)}</b></td>
+        <td>${escHtml(p.po)}</td>
+        <td>${escHtml(p.sow)}</td>
+        <td style="font-family:monospace;">${escHtml(p.telegramChatId || '-')}</td>
         <td style="text-align:center; display:flex; gap:6px; justify-content:center;">
-          <button type="button" class="btn-action-sm" style="background:var(--text-gold); color:#1f1116;" onclick="aktifkanModeEditSiteProyek('${escAttr(loc)}')">📝 EDIT</button>
-          <button type="button" class="btn-action-sm" style="background:var(--danger-color); color:#fff;" onclick="hapusSiteProyek('${escAttr(loc)}')">🗑️ HAPUS</button>
+          <button type="button" class="btn-action-sm" style="background:var(--text-gold); color:#1f1116;" onclick="aktifkanModeEditSiteProyek('${escJsStr(loc)}')">📝 EDIT</button>
+          <button type="button" class="btn-action-sm" style="background:var(--danger-color); color:#fff;" onclick="hapusSiteProyek('${escJsStr(loc)}')">🗑️ HAPUS</button>
         </td>
       </tr>`;
     });
   }
 
   function hapusSiteProyek(loc) {
-    customConfirm("HAPUS PROYEK", `Hapus seluruh konfigurasi master untuk site <b>${loc}</b>? (Data riwayat log tidak akan terhapus).`).then((yakin) => {
+    customConfirm("HAPUS PROYEK", `Hapus seluruh konfigurasi master untuk site ${loc}? (Data riwayat log tidak akan terhapus).`).then((yakin) => {
       if (!yakin) return;
       google.script.run.withSuccessHandler(res => {
         if (res.success) {
@@ -2368,14 +2191,14 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     dbCache_Users.forEach(u => {
       const btnHapus = (u.username.toLowerCase() === 'admin')
         ? '<span style="font-size:10px; color:var(--text-muted);">Master</span>'
-        : `<button type="button" class="btn-action-sm" style="background:var(--danger-color); color:#fff;" onclick="hapusAdminUser('${escAttr(u.username)}')">🗑️</button>`;
+        : `<button type="button" class="btn-action-sm" style="background:var(--danger-color); color:#fff;" onclick="hapusAdminUser('${escJsStr(u.username)}')">🗑️</button>`;
       tbody.innerHTML += `<tr>
-        <td><b>${u.username}</b></td>
-        <td style="font-family:monospace; color:var(--text-gold); font-weight:bold;">${u.pin}</td>
-        <td>${u.role}</td>
-        <td>${u.lokasiAkses}</td>
+        <td><b>${escHtml(u.username)}</b></td>
+        <td style="font-family:monospace; color:var(--text-gold); font-weight:bold;">${escHtml(u.pin)}</td>
+        <td>${escHtml(u.role)}</td>
+        <td>${escHtml(u.lokasiAkses)}</td>
         <td style="text-align:center; display:flex; gap:6px; justify-content:center; align-items:center;">
-          <button type="button" class="btn-action-sm" style="background:var(--text-gold); color:#1f1116;" onclick="editAdminUser('${escAttr(u.username)}', '${escAttr(u.pin)}', '${escAttr(u.role)}', '${escAttr(u.lokasiAkses)}')">📝 EDIT</button>
+          <button type="button" class="btn-action-sm" style="background:var(--text-gold); color:#1f1116;" onclick="editAdminUser('${escJsStr(u.username)}', '${escJsStr(u.pin)}', '${escJsStr(u.role)}', '${escJsStr(u.lokasiAkses)}')">📝 EDIT</button>
           ${btnHapus}
         </td>
       </tr>`;
@@ -2429,7 +2252,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
   }
 
   function hapusAdminUser(u) {
-    customConfirm("HAPUS PENGGUNA", `Hapus hak akses login untuk <b>${u}</b>?`).then((yakin) => {
+    customConfirm("HAPUS PENGGUNA", `Hapus hak akses login untuk ${u}?`).then((yakin) => {
       if (!yakin) return;
       google.script.run.withSuccessHandler(res => {
         if (res.success) {
@@ -2461,7 +2284,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     for (let w = 1; w <= countWeeks; w++) {
       kurvaCont.innerHTML += `<div style="min-width:64px; text-align:center;">
         <label style="font-size:9px;">Wk ${w}</label>
-        <input type="number" id="adm_S_W${w}" value="${targetS[w - 1] || 0}" max="100" min="0" step="0.01" style="padding:8px; text-align:center; font-weight:bold;">
+        <input type="number" id="adm_S_W${w}" value="${escAttr(targetS[w - 1] || 0)}" max="100" min="0" step="0.01" style="padding:8px; text-align:center; font-weight:bold;">
       </div>`;
     }
     const devs = dbCache_Master[loc].devices || [];
@@ -2484,7 +2307,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
       const val = currentVals[w - 1] || 0;
       kurvaCont.innerHTML += `<div style="min-width:64px; text-align:center;">
         <label style="font-size:9px;">Wk ${w}</label>
-        <input type="number" id="adm_S_W${w}" value="${val}" max="100" min="0" step="0.01" style="padding:8px; text-align:center; font-weight:bold;">
+        <input type="number" id="adm_S_W${w}" value="${escAttr(val)}" max="100" min="0" step="0.01" style="padding:8px; text-align:center; font-weight:bold;">
       </div>`;
     }
   }
@@ -2513,7 +2336,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
     div.innerHTML = `
       <div><input type="text" class="adm-no" value="${escAttr(no)}" placeholder="NO" style="padding:10px; width:100%; text-align:center; font-weight:bold;"></div>
       <div><input type="text" class="adm-name" value="${escAttr(n)}" placeholder="Deskripsi Alat / Ruangan" style="padding:10px;"></div>
-      <div><input type="number" class="adm-tgt" value="${t}" min="0" style="padding:10px;" ${isDis}></div>
+      <div><input type="number" class="adm-tgt" value="${escAttr(t)}" min="0" style="padding:10px;" ${isDis}></div>
       <div>
         <select class="adm-cat" style="padding:10px;">
           <option value="FSS" ${c === "FSS" ? "selected" : ""}>FSS</option>
@@ -2521,7 +2344,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
           <option value="APD" ${c === "APD" ? "selected" : ""}>APD</option>
         </select>
       </div>
-      <div><input type="number" class="adm-bobot" value="${b}" min="0" step="0.0001" style="padding:10px;" ${isDis}></div>
+      <div><input type="number" class="adm-bobot" value="${escAttr(b)}" min="0" step="0.0001" style="padding:10px;" ${isDis}></div>
       <div style="display:flex; align-items:center; justify-content:center; gap:4px; font-size:10px; font-weight:bold; color:var(--text-gold);">
         <input type="checkbox" class="adm-ishead" ${isChecked} onchange="toggleHeaderRow(this)" style="width:16px; height:16px;">
         <label style="margin:0; padding-top:2px;">HEADER?</label>

@@ -188,7 +188,7 @@ function api(action, payload){
   var body = Object.assign({action:action}, payload||{});
   return fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
     credentials:'same-origin',body:JSON.stringify(body)})
-  .then(function(r){return r.json().catch(function(){return {error:'Respons server tidak terbaca.'};})
+  .then(function(r){return r.json().catch(function(){return {error:'Respons tidak terbaca. Coba lagi.'};})
     .then(function(data){ if(!r.ok) throw new Error(data.error||('Kesalahan '+r.status)); return data; });});
 }
 function downloadCsv(filename, csv){
@@ -323,7 +323,7 @@ function renderShell(content){
        '<button onclick="App.go(\'laporan\')">Laporan PIC</button></span></span>';
     h+='<button class="'+act(['timeplan'])+'" onclick="App.go(\'timeplan\')">Timeplan</button>';
   }
-  h+='</nav><main>'+content+'</main><footer>MPS FSS-TIS · Berkas tersimpan di Google Drive administrator</footer>';
+  h+='</nav><main>'+content+'</main>';
   $('root').innerHTML=h;
   var tip=document.getElementById('chart-tip');
   document.querySelectorAll('[data-tip]').forEach(function(el){
@@ -541,8 +541,8 @@ function renderDashboard(){
     h+='<div class="warnbox" style="font-size:15px;text-align:center"><strong>DATA SIMULASI</strong> — angka di dashboard ini contoh untuk presentasi, bukan progres nyata project FSS.</div>';
   }
   if(!state.boot.driveConfigured && !state.presentation){
-    h+='<div class="warnbox"><strong>Penyimpanan Google Drive belum dihubungkan administrator.</strong> '+
-      'Upload dan generator dokumen belum bisa dipakai sampai DRIVE_WEBHOOK_URL &amp; DRIVE_SECRET dipasang (lihat README).</div>';
+    h+='<div class="warnbox"><strong>Penyimpanan berkas belum dihubungkan.</strong> '+
+      'Upload dan generator dokumen belum bisa dipakai sampai penyimpanan dihubungkan administrator.</div>';
   }
   h+='<div class="card"><div class="flex"><h2 style="margin:0">Dashboard</h2><span class="spacer"></span>'+
     '<div style="min-width:180px"><label>Filter region</label><select id="f-region" onchange="App.dashFilter()">'+
@@ -1079,7 +1079,7 @@ function renderFiles(data){
           (canManage()?'<button class="btn danger small" onclick="App.deletePicked()">Hapus terpilih</button>':'')+
           '<button class="btn secondary small" onclick="App.pickMode(false)">Selesai</button>'
         : '<button class="btn secondary small" onclick="App.pickMode(true)">Pilih file</button>')+
-      '<span class="muted">Maks. '+fmtSize(data.maxFileBytes)+' per file, tersimpan di Google Drive.</span></div>';
+      '<span class="muted">Maks. '+fmtSize(data.maxFileBytes)+' per file, tersimpan di penyimpanan berkas.</span></div>';
     var folders=Object.keys(subfolders).sort();
     if(folders.length)h+='<div class="folder-grid" style="margin-top:12px">'+folders.map(function(name){
       return '<button class="folder" onclick="App.fileOpenFolder(\''+esc(name).replace(/'/g,"\\'")+'\')">📁<strong>'+esc(name)+'</strong></button>';
@@ -1107,7 +1107,10 @@ function renderFiles(data){
     var chain=Promise.resolve(); var done=0;
     files.forEach(function(file){
       chain=chain.then(function(){return fileToBase64(file);}).then(function(b64){
-        return api('documentUpload',{siteId:state.filePath[0],category:'I',folder_path:rel2,
+        var segs=rel2.split('/').map(function(x){return x.trim().toLowerCase();});
+        var cat=segs.some(function(x){return x.indexOf('layout')===0;})?'F'
+          :(segs.some(function(x){return x.indexOf('foto')===0;})?'G':'I');
+        return api('documentUpload',{siteId:state.filePath[0],category:cat,folder_path:rel2,
           name:file.name,mime:file.type,base64:b64});
       }).then(function(){done++;});
     });
@@ -1162,7 +1165,7 @@ function renderBuatDoc(data){
   if(!state.doors)state.doors=[{nama:'',jenis:'Fingerprint',reader:1}];
   var tpl=state.docTemplate||'Surat Jalan';
   var h='<div class="card"><h2>Buat File Document</h2>'+
-    '<p class="muted">Hasilnya dokumen HTML siap cetak yang tersimpan di folder dokumen site (bukan Google Docs).</p>'+
+    '<p class="muted">Hasilnya dokumen siap cetak yang tersimpan di folder dokumen site.</p>'+
     '<form id="buatdoc-form"><label>Template</label><div class="flex">'+
     ['Surat Jalan','BA Test Comm','BA Transfer Knowledge','BOM'].map(function(t){
       return '<label style="font-weight:400"><input type="radio" name="template" value="'+t+'" style="width:auto"'+(tpl===t?' checked':'')+'> '+t+'</label>';
@@ -1467,7 +1470,7 @@ function refreshSites(){
 }
 function enterApp(){
   loading();
-  // Mode presentasi hanya boleh dashboard: jangan panggil sites/teams (ditolak server),
+  // Mode presentasi hanya boleh dashboard: jangan panggil sites/teams,
   // daftar site untuk filter diambil dari respons dashboard pertama.
   if(state.presentation){App.go('dashboard');return;}
   refreshSites().then(function(){App.go(state.view||'dashboard');})
@@ -1603,7 +1606,7 @@ var App={
     api('presentationDeactivate',{id:id}).then(function(){toast('Kode dinonaktifkan.');App.go('dashboard');})
       .catch(function(e){toast(e.message);});},
   previewDoc:function(id){
-    toast('Mengambil berkas dari Google Drive…');
+    toast('Mengambil berkas…');
     api('documentDownload',{id:id}).then(function(r){
       var box=$('modal-box');
       var dataUrl='data:'+(r.mime||'application/octet-stream')+';base64,'+r.base64;
@@ -1621,7 +1624,7 @@ var App={
     }).catch(function(e){toast(e.message);});
   },
   downloadDoc:function(id){
-    toast('Mengunduh dari Google Drive…');
+    toast('Mengunduh berkas…');
     api('documentDownload',{id:id}).then(function(r){
       var bin=atob(r.base64);var bytes=new Uint8Array(bin.length);
       for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
@@ -1631,7 +1634,7 @@ var App={
       setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
     }).catch(function(e){toast(e.message);});
   },
-  deleteDoc:function(id){if(confirm('Hapus dokumen ini? Berkas di Google Drive ikut dipindah ke sampah.'))
+  deleteDoc:function(id){if(confirm('Hapus dokumen ini? Berkas ikut dipindah ke sampah.'))
     api('documentDelete',{id:id}).then(function(){toast('Dokumen terhapus.');App.go(state.view);})
       .catch(function(e){toast(e.message);});},
   exportCsv:function(action){
@@ -1645,7 +1648,7 @@ var App={
   cancelSiteForm:function(){state.editing.site=null;state.showSiteForm=false;renderMasterdata(state._md);},
   deleteSite:function(id){
     var s=findById(state._md.sites,id);
-    if(confirm('Hapus site '+(s?s.name:'')+' beserta data progres/material/metadata dokumennya? Berkas di Google Drive tidak ikut dihapus.'))
+    if(confirm('Hapus site '+(s?s.name:'')+' beserta data progres/material/metadata dokumennya? Berkas tidak ikut dihapus.'))
       api('siteDelete',{id:id}).then(function(){toast('Site terhapus.');refreshSites().then(function(){App.go('masterdata');});})
         .catch(function(e){toast(e.message);});
   },
@@ -1690,7 +1693,7 @@ var App={
   },
   deletePicked:function(){
     var ids=App.pickedIds(); if(!ids.length){toast('Pilih file dulu.');return;}
-    if(!confirm('Hapus '+ids.length+' file terpilih? Berkas di Google Drive ikut dipindah ke sampah.'))return;
+    if(!confirm('Hapus '+ids.length+' file terpilih? Berkas ikut dipindah ke sampah.'))return;
     api('documentsDeleteBulk',{ids:ids}).then(function(r){toast(r.deleted+' file terhapus.');state.pickMode=false;App.go('files');})
       .catch(function(e){toast(e.message);});
   },
@@ -1858,8 +1861,7 @@ $('modal').addEventListener('click',function(ev){if(ev.target.id==='modal')App.c
   }).catch(function(e){
     $('root').innerHTML='<div class="auth-wrap"><div class="card"><h2>MPS FSS-TIS</h2>'+
       '<div class="err">'+esc(e.message)+'</div>'+
-      '<p class="muted">Bila ini pemasangan baru, administrator perlu memasang DATABASE_URL (Neon PostgreSQL) '+
-      'di Environment Variables Vercel lalu redeploy. Lihat README.</p></div></div>';
+      '<p class="muted">Aplikasi belum siap dipakai. Hubungi administrator untuk menyelesaikan pemasangan.</p></div></div>';
   });
 })();
 </script>
