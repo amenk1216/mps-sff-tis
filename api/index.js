@@ -1177,7 +1177,13 @@ async function sendTelegram(text, chatOverride) {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
       body: JSON.stringify({ chat_id: chat, text: html, parse_mode: 'HTML' }) });
     clearTimeout(timer);
-    return r.ok;
+    if (r.ok) return true;
+    // Format ditolak Telegram: kirim ulang teks polos supaya report
+    // tidak pernah terhambat gara-gara format.
+    const r2 = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chat, text: String(text) }) });
+    return r2.ok;
   } catch (e) { return false; }
 }
 // Audio azan CC0 1.0 (public domain), karya Adam-synagda, Wikimedia Commons
