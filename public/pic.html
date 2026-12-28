@@ -711,12 +711,12 @@ function done(p){p.then(function(r){if(ok)ok(r);}).catch(function(e){if(fail)fai
    dari aplikasi, jadi tabel/dashboard tidak pernah kosong/menunggu muat ulang manual. */
 function _refresh(extra){return Promise.all([_api('sites'),_api('dailyReports'),_api('boqAll'),_api('users',{}).catch(function(){return{users:[]};})]).then(function(r){
 if(!r[0]||r[0].error||!Array.isArray(r[0].sites))return{success:false,error:(r[0]&&r[0].error)||'Sesi berakhir, login lagi.'};
-var master={},byId={};(r[0].sites||[]).forEach(function(x){byId[x.id]=x.name;master[x.name]={po:x.po_name||'PO-FSS-TIS 2026',sow:x.sow||'Instalasi Fire Suppression System (FSS) TIS',telegramChatId:x.telegram_chat_id||'',targetKurvaS:[],devices:[]};});
+var master={},byId={};window._siteIdByName={};(r[0].sites||[]).forEach(function(x){byId[x.id]=x.name;window._siteIdByName[x.name]=x.id;master[x.name]={po:x.po_name||'PO-FSS-TIS 2026',sow:x.sow||'Instalasi Fire Suppression System (FSS) TIS',telegramChatId:x.telegram_chat_id||'',targetKurvaS:[],devices:[]};});
 ((r[2]&&r[2].items)||[]).forEach(function(d){var nm=byId[d.site_id];if(nm&&master[nm])master[nm].devices.push({no:d.number,name:d.name,target:Number(d.target)||0,category:d.category,bobot:Number(d.weight)||0,isHeader:!!d.is_header});});
 var hist=((r[1]&&r[1].reports)||[]).map(function(d){return{rowIdx:d.id,tanggal:String(d.report_date).slice(0,10),mingguKe:d.week_no||1,hariKe:d.day_no||1,lokasiProject:d.site_name,picIncharge:d.pic_name,jumlahTim:d.manpower,progress:(d.progress_total||0)+'%',aktivitas:d.activity,rencanaBesok:d.tomorrow_plan,kendala:d.obstacle,solusi:d.solution,stagesDataJson:d.matrix||{}};});
 var list=((r[3]&&r[3].users)||[]).map(function(x){return{username:x.username,pin:'🔒 terenkripsi',role:x.role==='Admin'?'Super Admin':(x.role==='Lapangan'?'PIC Lapangan':(x.role==='Viewer'?'Operator':x.role)),lokasiAkses:x.site_name||'ALL'};});
 return Object.assign({success:true,masterData:master,history:hist,usersList:list},extra||{});});}
-function _siteByName(name){return _api('sites').then(function(r){return (r.sites||[]).filter(function(x){return x.name===name;})[0]||null;});}
+function _siteByName(name){var id=window._siteIdByName&&window._siteIdByName[name];if(id)return Promise.resolve({id:id,name:name});return _api('sites').then(function(r){return (r.sites||[]).filter(function(x){return x.name===name;})[0]||null;});}
 o.loginSistem=function(u,pin){done(_api('login',{username:u,password:pin}).then(function(r){return r.user?{success:true,user:r.user.username,role:r.user.role==='Admin'?'Super Admin':(r.user.role==='Lapangan'?'PIC Lapangan':r.user.role),lokasiAkses:r.user.siteName||'ALL'}:{success:false,error:r.error||'Login gagal'};}));};
 o.getInitialAppData=function(){done(_refresh());};
 o.simpanProyekBaru=function(pl){done(_siteByName(pl.oldLokasiKey||pl.lokasi).then(function(site){
@@ -725,11 +725,13 @@ return _api('siteCreate',{name:pl.lokasi,po_name:pl.po,sow:pl.sow,telegram_chat_
 return _api('siteUpdate',Object.assign({},site,{name:pl.lokasi,po_name:pl.po,sow:pl.sow,telegram_chat_id:pl.chatId})).then(function(r){if(r&&r.error)return{success:false,error:r.error};return _refresh();});}));};
 o.hapusProyekSite=function(loc){done(_siteByName(loc).then(function(site){if(!site)return{success:false,error:'Site tidak ditemukan'};
 return _api('siteDelete',{id:site.id}).then(function(r){if(r&&r.error)return{success:false,error:r.error};return _refresh();});}));};
-o.submitDailyReport=function(pl){done(_siteByName(pl.lokasiProject).then(function(site){if(!site)throw new Error('Site tidak ditemukan');
-return _api(pl.rowIdx?'dailyReportUpdate':'dailyReportCreate',{id:pl.rowIdx||undefined,site_id:site.id,report_date:pl.tanggal,week_no:pl.mingguKe,day_no:pl.hariKe,pic_name:pl.picIncharge,manpower:pl.jumlahTim,activity:pl.aktivitas,tomorrow_plan:pl.rencanaBesok,obstacle:pl.kendala,solution:pl.solusi,progress_total:parseFloat(pl.progress)||0,matrix:pl.stagesDataJson});}).then(function(r){
+o.submitDailyReport=function(pl){var txt=['*DAILY REPORT WORK PROGRESS — PROJECT FSS TIS*','📁 *Nama Project:* '+(pl.namaPo||'PO-FSS-TIS 2026'),'📍 *Lokasi/Site:* '+pl.lokasiProject,'📄 *Scope Of Work:* '+(pl.sowMeta||'Instalasi Fire Suppression System (FSS) TIS'),'📅 *Waktu:* Tanggal '+pl.tanggal+' (Minggu Ke-'+pl.mingguKe+', Hari Ke-'+pl.hariKe+')','👷‍♂️ *Tim Onsite:* '+pl.jumlahTim+' Org (PIC: '+pl.picIncharge+')','📊 *Progres Aktual Terkini:* '+(pl.progress||'0%'),'','*Aktivitas Hari Ini:*',pl.aktivitas,'','*Rencana Besok:*',pl.rencanaBesok,'','⚠️ *Kendala Lapangan:*',(pl.kendala||'-'),'','💡 *Solusi / Tindak Lanjut:*',(pl.solusi||'-'),'','Terima Kasih.'].join('\n');
+done(_siteByName(pl.lokasiProject).then(function(site){if(!site)throw new Error('Site tidak ditemukan');
+return _api(pl.rowIdx?'dailyReportUpdate':'dailyReportCreate',{id:pl.rowIdx||undefined,site_id:site.id,report_date:pl.tanggal,week_no:pl.mingguKe,day_no:pl.hariKe,pic_name:pl.picIncharge,manpower:pl.jumlahTim,activity:pl.aktivitas,tomorrow_plan:pl.rencanaBesok,obstacle:pl.kendala,solution:pl.solusi,progress_total:parseFloat(pl.progress)||0,matrix:pl.stagesDataJson,report_text:txt});}).then(function(r){
 if(!r.ok)return{success:false,error:r.error||'Gagal menyimpan laporan'};
-var txt=['*DAILY REPORT WORK PROGRESS — PROJECT FSS TIS*','📁 *Nama Project:* '+(pl.namaPo||'PO-FSS-TIS 2026'),'📍 *Lokasi/Site:* '+pl.lokasiProject,'📄 *Scope Of Work:* '+(pl.sowMeta||'Instalasi Fire Suppression System (FSS) TIS'),'📅 *Waktu:* Tanggal '+pl.tanggal+' (Minggu Ke-'+pl.mingguKe+', Hari Ke-'+pl.hariKe+')','👷‍♂️ *Tim Onsite:* '+pl.jumlahTim+' Org (PIC: '+pl.picIncharge+')','📊 *Progres Aktual Terkini:* '+(pl.progress||'0%'),'','*Aktivitas Hari Ini:*',pl.aktivitas,'','*Rencana Besok:*',pl.rencanaBesok,'','⚠️ *Kendala Lapangan:*',(pl.kendala||'-'),'','💡 *Solusi / Tindak Lanjut:*',(pl.solusi||'-'),'','Terima Kasih.'].join('\n');
-return _refresh({reportText:txt});}));};
+// Report baru sudah otomatis terkirim ke grup Telegram sekali saat simpan.
+// Hasil langsung ditampilkan, ambil ulang data jalan di belakang layar.
+return{success:true,reportText:txt,telegram_sent:!!r.telegram_sent,telegram_configured:!!r.telegram_configured,edited:!!pl.rowIdx};}));};
 o.hapusLaporanHarianBaris=function(rowIdx){done(_api('dailyReportDelete',{id:rowIdx}).then(function(r){if(r&&r.error)return{success:false,error:r.error};return _refresh();}));};
 o.simpanAkunUser=function(pl){if(pl.pin&&pl.pin.indexOf('terenkripsi')>=0)pl.pin='';var role=pl.role==='Super Admin'?'Admin':(pl.role==='PIC Lapangan'?'Lapangan':'Viewer');done(_api('userSave',{username:pl.username,name:pl.username,password:pl.pin,role:role,siteName:pl.lokasiAkses}).then(function(r){if(r.error)return{success:false,error:r.error};return _refresh();}));};
 o.hapusAkunUser=function(username){done(_api('users',{}).then(function(u){var t=(u.users||[]).filter(function(x){return x.username===String(username).toLowerCase();})[0];if(!t)return{success:false,error:'User tidak ditemukan'};return _api('userDelete',{id:t.id}).then(function(r){if(r.error)return{success:false,error:r.error};return _refresh();});}));};
@@ -1617,7 +1619,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
       if (!yakin) return;
       google.script.run.withSuccessHandler(res => {
         if (res.success) {
-          dbCache_History = res.history;
+          if (res.history) dbCache_History = res.history;
           eksekusiFilterLokal();
           showToast("Laporan berhasil dihapus.", "success");
         } else {
@@ -1696,8 +1698,27 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
           document.getElementById('picIncharge').value = sessionData.user;
           renderDynamicFormStages();
 
-          showToast("Laporan progres FSS TIS berhasil tersimpan!", "success");
+          const btnTg = document.getElementById('btnTg');
+          if (res.telegram_sent) {
+            btnTg.disabled = true;
+            btnTg.innerHTML = "✔ Sudah Terkirim ke Grup Telegram";
+            showToast("Laporan tersimpan & terkirim ke grup Telegram!", "success");
+          } else {
+            btnTg.disabled = false;
+            btnTg.innerHTML = "🔵 Kirim Bot Telegram";
+            showToast(res.edited ? "Laporan berhasil diperbarui!" :
+              (res.telegram_configured ? "Laporan tersimpan, Telegram belum terkirim. Klik Kirim Bot Telegram untuk coba lagi." :
+              "Laporan tersimpan, alamat grup Telegram belum terisi."), res.edited ? "success" : "error");
+          }
           document.getElementById('resultBox').scrollIntoView({ behavior: 'smooth' });
+          // Segarkan riwayat di belakang layar, tidak menahan tampilan hasil.
+          google.script.run.withSuccessHandler(r2 => {
+            if (r2 && r2.success) {
+              dbCache_Master = r2.masterData || dbCache_Master;
+              dbCache_History = r2.history || dbCache_History;
+              dbCache_Users = r2.usersList || dbCache_Users;
+            }
+          }).getInitialAppData(sessionData.role, sessionData.lokasiAkses);
         } else {
           showToast(res.error, "error");
         }
