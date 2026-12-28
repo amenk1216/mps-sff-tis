@@ -147,170 +147,169 @@ table.matrix th.sticky-col{background:#f3f7f9;z-index:3}
 @media(max-width:700px){.gantt-head,.gantt-row2{grid-template-columns:1fr}}
 @media print{header.top,nav.tabs,footer,.btn{display:none!important}main{max-width:none}}
 
-/* ===== UPGRADE VISUAL MPS 28 DES 2026 — TERANG formal elegan =====
+/* ===== UPGRADE VISUAL MPS 28 DES 2026 — ala Apple terbaru =====
    Hanya CSS override: struktur, menu, ID, dan logika tidak berubah.
-   Keputusan CEO Armend: jangan gelap, jangan pink/ros feminin.
-   Palet korporat: putih, abu slate, navy formal, merah FSS hemat. */
-:root{color-scheme:light;--bg:#eef1f5;--card:#ffffff;
---ink:#16283c;--muted:#5b6b7d;--line:#d9e1ea;
---brand:#16365c;--brand2:#1d4e79;--accent:#b91c1c;--ok:#047857;--bad:#b91c1c;--warn:#92400e;
---radius:16px;--shadow:0 12px 32px rgba(22,54,92,.09),0 2px 8px rgba(22,54,92,.05)}
-::selection{background:rgba(29,78,121,.22);color:#0b2239}
-html{scrollbar-color:#b8c4d2 transparent}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-thumb{background:linear-gradient(#94a7bb,#647c94);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+   Keputusan CEO Armend: terang, formal, premium, jangan gelap/pink.
+   Putih bersih + abu lembut #f5f5f7, near-black #1d1d1f,
+   sekunder #6e6e73, aksen biru #0066cc hemat, merah FSS identitas. */
+:root{color-scheme:light;--bg:#f5f5f7;--card:#ffffff;
+--ink:#1d1d1f;--muted:#6e6e73;--line:#d2d2d7;
+--brand:#0066cc;--brand2:#0066cc;--accent:#b91c1c;--ok:#248a3d;--bad:#b91c1c;--warn:#9a6700;
+--radius:20px;--shadow:0 4px 24px rgba(0,0,0,.06),0 1px 4px rgba(0,0,0,.04)}
+::selection{background:rgba(0,102,204,.22);color:#1d1d1f}
+html{scrollbar-color:#c7c7cc transparent}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#c7c7cc;border-radius:99px;border:2px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-track{background:transparent}
-body{background:
- radial-gradient(980px 540px at 88% -8%,rgba(29,78,121,.08),transparent 60%),
- radial-gradient(780px 500px at -12% 16%,rgba(100,124,148,.07),transparent 58%),
- linear-gradient(168deg,#f4f6f9 0%,#eef1f5 52%,#e9edf2 100%);
- background-color:var(--bg);letter-spacing:.1px;min-height:100vh;color:var(--ink)}
-a{color:#1d4e79}
-:focus-visible{outline:2px solid rgba(29,78,121,.7);outline-offset:2px}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+ background:#f5f5f7;background-color:var(--bg);color:var(--ink);
+ -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;letter-spacing:-.01em;min-height:100vh}
+a{color:#0066cc;text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid rgba(0,102,204,.65);outline-offset:2px}
+h1,h2,h3{letter-spacing:-.02em}
 
-/* Header putih kaca sticky, judul navy */
-header.top{background:linear-gradient(120deg,rgba(255,255,255,.94),rgba(241,245,249,.9) 55%,rgba(255,255,255,.92));
- color:var(--ink);border-bottom:1px solid #cfdae6;
- box-shadow:0 10px 30px rgba(22,54,92,.10);padding:16px 20px;position:sticky;top:0;z-index:40;backdrop-filter:blur(10px)}
-header.top h1{letter-spacing:.4px;color:#102a46}
-header.top .sub{color:#44586e;opacity:1;font-weight:600}
-.badge{background:#e3ebf4;color:#16365c;border:1px solid #c3d2e2}
-.badge.amber{background:#fef3c7;color:#92400e;border-color:#fde68a}
-.badge.green{background:#d1fae5;color:#065f46;border-color:#a7f3d0}
-.badge.red{background:#fee2e2;color:#991b1b;border-color:#fecaca}
-.badge.grey{background:#e8edf2;color:#33475e;border-color:#d3dce6}
+/* Header putih translusen blur sticky */
+header.top{background:rgba(251,251,253,.82);color:var(--ink);
+ border-bottom:1px solid rgba(0,0,0,.08);box-shadow:none;
+ padding:16px 24px;position:sticky;top:0;z-index:40;
+ backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px)}
+header.top h1{font-size:21px;font-weight:700;letter-spacing:-.02em;color:#1d1d1f}
+header.top .sub{font-size:13px;color:#6e6e73;opacity:1;font-weight:500}
+.badge{background:#e8e8ed;color:#1d1d1f;border:none;font-weight:600}
+.badge.amber{background:#fff2d5;color:#7a5200}
+.badge.green{background:#dff3e4;color:#1c6b31}
+.badge.red{background:#fde3e3;color:#8f1d1d}
+.badge.grey{background:#e8e8ed;color:#424245}
 
-/* Menu pill: tab aktif navy */
-nav.tabs{gap:6px;padding:14px 14px 0}
-nav.tabs button,.dropdown>button{border:1px solid var(--line);border-radius:999px;
- background:linear-gradient(165deg,#ffffff,#f2f5f8);color:var(--muted);
- padding:10px 18px;transition:transform .18s ease,background .22s ease,color .22s ease,box-shadow .22s ease}
-nav.tabs button:hover,.dropdown>button:hover{color:#16365c;transform:translateY(-1px)}
-nav.tabs button.active,.dropdown>button.active{background:linear-gradient(135deg,#102a46,#16365c 58%,#1d4e79);
- color:#fff;border-color:transparent;box-shadow:0 10px 26px rgba(22,54,92,.30),inset 0 1px 0 rgba(255,255,255,.25)}
-.dropdown-menu{background:#ffffff;border:1px solid var(--line);
- border-radius:14px;box-shadow:0 22px 48px rgba(22,54,92,.16);padding:7px}
-.dropdown-menu button{color:var(--ink);border-radius:9px}
-.dropdown-menu button:hover{background:#edf2f7;color:#16365c}
-.subtabs button{border:1px solid var(--line);background:#ffffff;color:var(--muted);
- transition:transform .18s ease,background .2s ease,color .2s ease}
-.subtabs button:hover{color:#16365c;transform:translateY(-1px)}
-.subtabs button.active{background:linear-gradient(135deg,#33475e,#475e78 60%,#647c94);color:#fff;
- border-color:transparent;box-shadow:0 8px 22px rgba(51,71,94,.28)}
+/* Menu pill abu muda, tab aktif near-black */
+nav.tabs{gap:6px;padding:18px 14px 0}
+nav.tabs button,.dropdown>button{border:none;border-radius:999px;background:#e8e8ed;color:#424245;
+ padding:9px 18px;font-weight:600;font-size:14px;
+ transition:background .2s ease,color .2s ease,transform .15s ease}
+nav.tabs button:hover,.dropdown>button:hover{background:#dcdce1;color:#1d1d1f}
+nav.tabs button.active,.dropdown>button.active{background:#1d1d1f;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+.dropdown-menu{background:#ffffff;border:1px solid rgba(0,0,0,.08);border-radius:16px;
+ box-shadow:0 16px 44px rgba(0,0,0,.14);padding:6px}
+.dropdown-menu button{color:#1d1d1f;border-radius:10px;font-weight:500}
+.dropdown-menu button:hover{background:#f5f5f7;color:#0066cc}
+.subtabs button{border:none;background:#e8e8ed;color:#424245;font-weight:600;
+ transition:background .2s ease,color .2s ease}
+.subtabs button:hover{background:#dcdce1;color:#1d1d1f}
+.subtabs button.active{background:#0066cc;color:#fff;box-shadow:0 4px 16px rgba(0,102,204,.28)}
 
-/* Kartu putih berlapis, hero navy garis merah tipis */
-.card{background:linear-gradient(165deg,#ffffff,#f8fafc);border:1px solid var(--line);box-shadow:var(--shadow);padding:18px}
-.card h2{letter-spacing:.2px;color:#102a46}
-.hero{background:linear-gradient(120deg,#0b2239,#102a46 38%,#16365c 62%,#1d4e79 88%,#26567f);
- background-size:200% 200%;color:#fff;border-bottom:3px solid #b91c1c;
- box-shadow:0 22px 54px rgba(16,42,70,.28),inset 0 1px 0 rgba(255,255,255,.18)}
-.hero h2{color:#fff}
-.hero .muted{color:#c9d8e8}
-.kpi{border-top:none;padding-top:20px}
-.kpi::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,#16365c,#1d4e79)}
-.kpi::after{content:"";position:absolute;right:-34px;top:-34px;width:110px;height:110px;border-radius:50%;
- background:radial-gradient(circle,rgba(29,78,121,.12),transparent 68%);pointer-events:none}
-.kpi.c2::before{background:linear-gradient(90deg,#0f5e63,#12808a)}
-.kpi.c2::after{background:radial-gradient(circle,rgba(18,128,138,.12),transparent 68%)}
-.kpi.c3::before{background:linear-gradient(90deg,#8a6d1f,#b8942f)}
-.kpi.c3::after{background:radial-gradient(circle,rgba(184,148,47,.14),transparent 68%)}
-.kpi.c4::before{background:linear-gradient(90deg,#b91c1c,#dc2626)}
-.kpi.c4::after{background:radial-gradient(circle,rgba(185,28,28,.10),transparent 68%)}
-.kpi .num{color:#16365c}
-.kpi.c1 .num{color:#16365c}.kpi.c2 .num{color:#0f5e63}.kpi.c3 .num{color:#7c5f14}.kpi.c4 .num{color:#991b1b}
-.donut{filter:drop-shadow(0 14px 26px rgba(22,54,92,.16))}
-.region-donut:hover{background:#f2f5f8;box-shadow:0 12px 28px rgba(22,54,92,.12)}
-.legend-item{color:var(--ink)}
-.legend-item:hover{background:#edf2f7}
-.site-card:hover{transform:translateY(-3px);border-color:rgba(29,78,121,.45);box-shadow:0 16px 36px rgba(22,54,92,.16)}
-svg text[fill="#5d6d7a"]{fill:#5b6b7d}
-svg text[fill="#0b5563"]{fill:#16365c}
-.map-label{fill:#102a46;stroke:#fff}
+/* Kartu putih membulat besar, hero premium tenang */
+main{max-width:1280px;padding:20px 16px}
+.card{background:#ffffff;border:1px solid rgba(0,0,0,.05);border-radius:20px;box-shadow:var(--shadow);padding:24px;margin-bottom:18px}
+.card h2{font-size:20px;font-weight:700;color:#1d1d1f;margin-bottom:12px}
+.card h3{font-size:16px;font-weight:700;color:#1d1d1f}
+.hero{background:#ffffff;color:#1d1d1f;border:1px solid rgba(0,0,0,.05);
+ border-top:3px solid #b91c1c;animation:none;
+ box-shadow:0 12px 40px rgba(0,0,0,.08)}
+.hero h2{font-size:30px;font-weight:800;letter-spacing:-.025em;color:#1d1d1f}
+.hero .muted{color:#6e6e73}
+.kpi{border-top:none;padding:24px}
+.kpi::before,.kpi::after{content:none}
+.kpi .lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6e6e73}
+.kpi .num{font-size:40px;font-weight:800;letter-spacing:-.03em;color:#1d1d1f;line-height:1.1;margin-top:4px}
+.kpi.c1 .num,.kpi.c2 .num,.kpi.c3 .num,.kpi.c4 .num{color:#1d1d1f}
+.donut{filter:drop-shadow(0 10px 22px rgba(0,0,0,.10))}
+.region-donut{border-radius:16px}
+.region-donut:hover{background:#f5f5f7;box-shadow:0 8px 24px rgba(0,0,0,.07)}
+.legend-item{color:#1d1d1f;border-radius:10px}
+.legend-item:hover{background:#f5f5f7}
+.site-card:hover{transform:translateY(-2px);border-color:rgba(0,0,0,.10);box-shadow:0 14px 36px rgba(0,0,0,.10)}
+svg text[fill="#5d6d7a"]{fill:#6e6e73}
+svg text[fill="#0b5563"]{fill:#1d1d1f}
+.map-label{fill:#1d1d1f;stroke:#fff}
 
 /* Peta bingkai halus terang */
-#leaflet-map{border-radius:16px;border:1px solid var(--line);box-shadow:0 14px 34px rgba(22,54,92,.12)}
-.leaflet-bar a{background:#ffffff;color:#102a46;border-color:#d9e1ea}
-.leaflet-control-attribution{background:rgba(255,255,255,.85)!important;color:#5b6b7d!important}
-.leaflet-control-attribution a{color:#1d4e79!important}
-.pin-dot{border-color:#fff;box-shadow:0 6px 16px rgba(22,54,92,.35)}
-.pin-dot:after{background:rgba(16,42,70,.92);color:#fff;border:1px solid rgba(255,255,255,.35)}
+#leaflet-map{border-radius:18px;border:1px solid rgba(0,0,0,.07);box-shadow:0 8px 28px rgba(0,0,0,.08)}
+.leaflet-bar a{background:#ffffff;color:#1d1d1f;border-color:#d2d2d7}
+.leaflet-control-attribution{background:rgba(255,255,255,.85)!important;color:#6e6e73!important}
+.leaflet-control-attribution a{color:#0066cc!important}
+.pin-dot{border-color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.pin-dot:after{background:rgba(29,29,31,.92);color:#fff;border:none}
 
-/* Form & tombol navy formal */
-label{color:#33475e}
-input,select,textarea{background:#ffffff;color:var(--ink);border:1px solid #c9d4e0;
- border-radius:12px;box-shadow:inset 0 1px 4px rgba(22,54,92,.06);transition:border-color .18s ease,box-shadow .18s ease}
-input:focus,select:focus,textarea:focus{border-color:rgba(29,78,121,.65);
- box-shadow:0 0 0 3px rgba(29,78,121,.18);outline:none}
-input::placeholder,textarea::placeholder{color:var(--muted);opacity:.85}
-input[type=range]{accent-color:#16365c;box-shadow:none}
-.btn{border:1px solid transparent;border-radius:12px;background:linear-gradient(135deg,#102a46,#16365c 58%,#1d4e79);
- color:#fff;box-shadow:0 10px 24px rgba(22,54,92,.26),inset 0 1px 0 rgba(255,255,255,.25);
- transition:transform .16s ease,box-shadow .2s ease,filter .2s ease}
-.btn:hover{background:linear-gradient(135deg,#16365c,#1d4e79 58%,#26567f);transform:translateY(-1px)}
+/* Form & tombol pill Apple */
+label{color:#6e6e73;font-size:12px;font-weight:600;letter-spacing:.02em}
+input,select,textarea{background:#f5f5f7;color:#1d1d1f;border:1px solid transparent;
+ border-radius:12px;padding:11px 13px;box-shadow:none;
+ transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}
+input:focus,select:focus,textarea:focus{background:#ffffff;border-color:rgba(0,102,204,.55);
+ box-shadow:0 0 0 4px rgba(0,102,204,.14);outline:none}
+input::placeholder,textarea::placeholder{color:#86868b;opacity:1}
+input[type=range]{accent-color:#0066cc;background:transparent}
+.btn{border:none;border-radius:999px;background:#0066cc;color:#fff;font-weight:600;
+ padding:10px 20px;box-shadow:none;
+ transition:background .18s ease,transform .15s ease}
+.btn:hover{background:#0077ed;transform:none}
 .btn:active{transform:scale(.98)}
-.btn.secondary{background:linear-gradient(165deg,#ffffff,#f2f5f8);color:#16365c;
- border-color:#b9c9da;box-shadow:0 6px 16px rgba(22,54,92,.10)}
-.btn.danger{background:#fef2f2;color:#991b1b;border-color:#f0b4b4}
+.btn.secondary{background:#e8e8ed;color:#1d1d1f;border:none;box-shadow:none}
+.btn.secondary:hover{background:#dcdce1}
+.btn.danger{background:#fde3e3;color:#8f1d1d;border:none}
+.btn.small{padding:6px 14px}
 .btn:disabled{transform:none;box-shadow:none}
-.fs-btn{background:linear-gradient(120deg,#102a46,#16365c 55%,#1d4e79);color:#fff;box-shadow:0 14px 34px rgba(22,54,92,.38)}
+.fs-btn{background:#1d1d1f;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:none;font-weight:700}
 
-/* Tabel formal terang */
-.table-wrap,.matrix-wrap{border-radius:14px;border:1px solid var(--line);background:#fff}
-table{font-size:14px;color:var(--ink)}
-th{background:linear-gradient(180deg,#edf2f7,#e2eaf2);color:#243d59;position:sticky;top:0;z-index:3;
- box-shadow:0 1px 0 rgba(29,78,121,.28)}
-th,td{border-bottom:1px solid #e3eaf1}
-tbody tr:nth-child(even){background:rgba(29,78,121,.03)}
+/* Tabel bersih Apple */
+.table-wrap,.matrix-wrap{border-radius:16px;border:1px solid rgba(0,0,0,.06);background:#fff}
+table{font-size:14px;color:#1d1d1f}
+th{background:#f5f5f7;color:#6e6e73;font-size:12px;font-weight:700;letter-spacing:.04em;
+ text-transform:uppercase;position:sticky;top:0;z-index:3;box-shadow:0 1px 0 rgba(0,0,0,.08)}
+th,td{border-bottom:1px solid #e8e8ed;padding:11px 12px}
+tbody tr:nth-child(even){background:rgba(0,0,0,.012)}
 tbody tr{transition:background-color .15s ease}
-tbody tr:hover{background:rgba(29,78,121,.07)}
-table.matrix .sticky-col{background:#ffffff;color:var(--ink);z-index:2}
-table.matrix th.sticky-col{background:#e2eaf2;color:#243d59;z-index:4}
-.matrix-cell:hover{background:#edf2f7}
-.matrix td.filled{background:#d1fae5;color:#065f46}
-.matrix td.empty{background:#f4f7fa;color:var(--muted)}
-.status-cell{background:#e8edf2;color:#33475e;box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
-.cell-ok{background:#d1fae5;color:#065f46}
-.cell-otw{background:#dbeafe;color:#1e40af}
-.cell-prs{background:#fef3c7;color:#92400e}
-.cell-na{background:#e8edf2;color:#64748b}
-.bar{background:#dde6ef;box-shadow:inset 0 1px 3px rgba(22,54,92,.16)}
-.bar>i{background:linear-gradient(90deg,#16365c,#1d6fa8)}
-.bar.amber>i{background:linear-gradient(90deg,#b45309,#d97706)}
-.region-row .bar>i{background:linear-gradient(90deg,var(--rc,#16365c),#1d6fa8)}
+tbody tr:hover{background:#f5f5f7}
+table.matrix .sticky-col{background:#ffffff;color:#1d1d1f;z-index:2}
+table.matrix th.sticky-col{background:#f5f5f7;color:#6e6e73;z-index:4}
+.matrix-cell:hover{background:#f5f5f7}
+.matrix td.filled{background:#dff3e4;color:#1c6b31}
+.matrix td.empty{background:#fbfbfd;color:#86868b}
+.status-cell{background:#e8e8ed;color:#424245;box-shadow:none;font-weight:700}
+.cell-ok{background:#dff3e4;color:#1c6b31}
+.cell-otw{background:#e1effe;color:#0055a4}
+.cell-prs{background:#fff2d5;color:#7a5200}
+.cell-na{background:#e8e8ed;color:#86868b}
+.bar{background:#e8e8ed;box-shadow:none;height:10px}
+.bar>i{background:#0066cc}
+.bar.amber>i{background:#e08a00}
+.region-row .bar>i{background:var(--rc,#0066cc)}
 
 /* Folder, dokumen, gantt */
-.folder{border:1px solid var(--line);border-radius:16px;
- background:linear-gradient(165deg,#ffffff,#f4f7fa);color:var(--ink);
- transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
-.folder:hover{transform:translateY(-3px);border-color:rgba(184,148,47,.65);box-shadow:0 14px 32px rgba(22,54,92,.14)}
-.doc-group{border:1px solid var(--line);border-radius:16px;background:#ffffff;color:var(--ink)}
-.gantt-track,.gantt-track2{background:#e9eef4}
-.gantt-bar{background:#c3d2e2;border-color:#1d4e79}
-.gantt-bar.actual{background:linear-gradient(90deg,#16365c,#1d6fa8)}
-.gantt-bar2{box-shadow:0 6px 16px rgba(22,54,92,.22)}
-.gantt-track-head span{color:var(--muted)}
+.folder{border:1px solid rgba(0,0,0,.05);border-radius:18px;background:#ffffff;color:#1d1d1f;
+ box-shadow:0 2px 12px rgba(0,0,0,.04);
+ transition:transform .2s ease,box-shadow .2s ease,background .2s ease}
+.folder:hover{transform:translateY(-2px);background:#fbfbfd;box-shadow:0 12px 32px rgba(0,0,0,.09)}
+.doc-group{border:1px solid rgba(0,0,0,.06);border-radius:18px;background:#ffffff;color:#1d1d1f;padding:16px}
+.gantt-track,.gantt-track2{background:#f5f5f7;border-radius:12px}
+.gantt-bar{background:#c7d7ea;border-color:#0066cc}
+.gantt-bar.actual{background:#0066cc}
+.gantt-bar2{box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.gantt-track-head span{color:#6e6e73}
 
 /* Kotak status, modal, toast, login */
-.err{background:#fef2f2;border-color:#fecaca;color:#991b1b;border-radius:12px}
-.okbox{background:#ecfdf5;border-color:#a7f3d0;color:#065f46;border-radius:12px}
-.warnbox{background:#fffbeb;border-color:#fde68a;color:#92400e;border-radius:12px}
-.modal{background:rgba(11,34,57,.48);backdrop-filter:blur(6px)}
-.modal .box{background:linear-gradient(170deg,#ffffff,#f4f7fa);border:1px solid var(--line);
- color:var(--ink);box-shadow:0 34px 80px rgba(11,34,57,.30)}
-#toast{background:linear-gradient(165deg,#102a46,#16365c);color:#fff;border:1px solid rgba(255,255,255,.2);
- border-radius:14px;box-shadow:0 18px 44px rgba(16,42,70,.32)}
-#chart-tip{background:rgba(16,42,70,.95);color:#fff;border:1px solid rgba(255,255,255,.25)}
-.auth-wrap .logo h1{color:#102a46}
-footer{color:var(--muted)}
-body.fs-mode .card{box-shadow:0 18px 48px rgba(22,54,92,.14)}
+.err{background:#fdf0f0;border:1px solid #f5c6c6;color:#8f1d1d;border-radius:14px}
+.okbox{background:#edf7ef;border:1px solid #bfe3c8;color:#1c6b31;border-radius:14px}
+.warnbox{background:#fff8e6;border:1px solid #f2ddab;color:#7a5200;border-radius:14px}
+.modal{background:rgba(0,0,0,.42);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.modal .box{background:#ffffff;border:none;border-radius:22px;color:#1d1d1f;
+ box-shadow:0 30px 80px rgba(0,0,0,.28)}
+#toast{background:rgba(29,29,31,.94);color:#fff;border:none;border-radius:999px;
+ padding:12px 22px;box-shadow:0 14px 40px rgba(0,0,0,.28)}
+#chart-tip{background:rgba(29,29,31,.94);color:#fff;border:none;border-radius:12px}
+.auth-wrap .logo h1{color:#1d1d1f;font-size:32px;font-weight:800;letter-spacing:-.025em}
+footer{color:#86868b}
+body.fs-mode .card{box-shadow:0 14px 44px rgba(0,0,0,.09)}
 
-@media(max-width:640px){main{padding:10px}.card{padding:14px;border-radius:14px}
- nav.tabs{padding:10px 10px 0}nav.tabs button,.dropdown>button{padding:9px 14px}
- header.top{padding:13px 14px}.kpi .num{font-size:26px}#leaflet-map{height:340px}}
+@media(max-width:640px){main{padding:12px 10px}.card{padding:16px;border-radius:18px}
+ nav.tabs{padding:12px 10px 0}nav.tabs button,.dropdown>button{padding:8px 14px}
+ header.top{padding:13px 16px}header.top h1{font-size:17px}
+ .hero h2{font-size:24px}.kpi .num{font-size:32px}#leaflet-map{height:340px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}
- .site-card:hover,.folder:hover,.btn:hover,nav.tabs button:hover{transform:none}}
-@media print{body{background:#fff;color:#16283c}.card{background:#fff;border-color:#d9e1ea;box-shadow:none}
- th{background:#edf2f7;color:#33475e;position:static}tbody tr:nth-child(even){background:#fff}
+ .site-card:hover,.folder:hover,.btn:active{transform:none}}
+@media print{body{background:#fff;color:#1d1d1f}.card{background:#fff;border-color:#d2d2d7;box-shadow:none}
+ th{background:#f5f5f7;color:#424245;position:static}tbody tr:nth-child(even){background:#fff}
  table.matrix .sticky-col{background:#fff}}
 </style>
 </head>
