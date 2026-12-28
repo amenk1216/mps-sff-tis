@@ -719,6 +719,13 @@
       --ring: 0 0 0 3px rgba(225,29,72,.22), 0 0 0 1px rgba(244,63,94,.65);
     }
     [data-theme="light"] {
+      --bg-main: #faf5f7;
+      --bg-card: #ffffff;
+      --input-bg: #ffffff;
+      --table-header-bg: #f8edf0;
+      --text-light: #2b1a20;
+      --text-heading: #1f1116;
+      --text-muted: #6e5660;
       --card-sub-bg: linear-gradient(160deg, #ffffff, #fff7f9);
       --border-color: rgba(159,18,57,.14);
       --shadow-card: 0 18px 44px rgba(159,18,57,.10), 0 3px 12px rgba(234,88,12,.06);
@@ -819,6 +826,8 @@
     [data-theme="light"] th { background: linear-gradient(180deg,#fdf2f5,#f8edf0); color: #7c4a5a; }
     tbody tr:nth-child(even) { background: rgba(255,255,255,.022); }
     [data-theme="light"] tbody tr:nth-child(even) { background: rgba(190,18,60,.025); }
+    [data-theme="light"] table, [data-theme="light"] tbody tr { background-color: #ffffff; }
+    [data-theme="light"] td { color: #2b1a20; background-color: transparent; }
     tbody tr { transition: background-color .15s ease; }
     tbody tr:hover { background-color: rgba(225,29,72,.075); }
 
@@ -834,6 +843,10 @@
     .bg-emerald { background: linear-gradient(135deg,#059669,#34d399); }
     .admin-matrix-row { background: linear-gradient(165deg, rgba(52,211,153,.06), rgba(0,0,0,.26)); border-radius: 14px; }
     [data-theme="light"] .admin-matrix-row { background: linear-gradient(165deg,#ecfdf5,#ffffff); }
+    [data-theme="light"] #adminView, [data-theme="light"] #adminView td,
+    [data-theme="light"] #adminView p, [data-theme="light"] #adminView span { color: #2b1a20; }
+    [data-theme="light"] #adminView input, [data-theme="light"] #adminView select,
+    [data-theme="light"] #adminView textarea { background-color: #ffffff; color: #2b1a20; }
 
     /* Toast & modal lebih dalam */
     .toast { border-radius: 15px; background: linear-gradient(165deg,#2a1820,#1a1015); box-shadow: 0 18px 42px rgba(0,0,0,.5); }
