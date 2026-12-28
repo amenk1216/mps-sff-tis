@@ -171,9 +171,17 @@ async function q(sql, params) {
   return { rows };
 }
 
+/* Naikkan versi ini setiap kali skema di bawah berubah, supaya server yang
+   baru bangun (cold start) tidak menjalankan ulang ~35 DDL berurutan:
+   cukup 1 query cek versi. Tanpa ini report PIC terasa lama terkirim. */
+const SCHEMA_VERSION = '2026-12-28-1';
 async function ensureSchema() {
   if (schemaReady) return schemaReady;
   schemaReady = (async () => {
+    try {
+      const v = await q(`SELECT value FROM settings WHERE key='schema_version'`);
+      if (v.rows.length && v.rows[0].value === SCHEMA_VERSION) return;
+    } catch (e) { /* tabel settings belum ada: jalankan DDL lengkap di bawah */ }
     await q(`CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
       password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'Viewer',
@@ -295,6 +303,8 @@ async function ensureSchema() {
     }
     await q(`INSERT INTO settings (key, value) VALUES ('weights', $1::jsonb)
              ON CONFLICT (key) DO NOTHING`, [JSON.stringify(DEFAULT_WEIGHTS)]);
+    await q(`INSERT INTO settings (key, value) VALUES ('schema_version', $1::jsonb)
+             ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [JSON.stringify(SCHEMA_VERSION)]);
   })();
   try { await schemaReady; } catch (e) { schemaReady = null; throw e; }
   return schemaReady;
@@ -356,11 +366,16 @@ async function getAuth(req) {
       await q('DELETE FROM sessions WHERE token_hash=$1', [s.token_hash]);
       return null;
     }
-    await q('UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1', [s.token_hash]);
+    if (Date.now() - new Date(s.last_seen_at).getTime() > 60000) {
+      await q('UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1', [s.token_hash]);
+    }
     return { kind: 'presentation', site_id: s.pres_site_id || null, region: s.pres_region || '' };
   }
   if (!s.user_id || !s.active) return null;
-  await q('UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1', [s.token_hash]);
+  // Perbarui last_seen paling sering semenit sekali, bukan tiap request.
+  if (Date.now() - new Date(s.last_seen_at).getTime() > 60000) {
+    await q('UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1', [s.token_hash]);
+  }
   return { kind: 'user', user: { id: s.user_id, username: s.username, name: s.name, role: s.role, site_id: s.site_id || null } };
 }
 class ApiError extends Error {
@@ -1151,9 +1166,12 @@ async function sendTelegram(text, chatOverride) {
   const chat = chatOverride === '' ? '' : (chatOverride || process.env.TELEGRAM_CHAT_ID);
   if (!token || !chat) return false;
   try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
     const r = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
       body: JSON.stringify({ chat_id: chat, text }) });
+    clearTimeout(timer);
     return r.ok;
   } catch (e) { return false; }
 }
@@ -1260,19 +1278,21 @@ actions.dailyReportCreate = async (ctx) => {
      cleanStr(b.status, 40) || 'On Track', cleanStr(b.obstacle, 2000), cleanStr(b.solution, 2000),
      cleanStr(b.tomorrow_plan, 2000), cleanStr(b.target_date, 10) || null,
      cleanStr(b.notes, 2000), ctx.auth.user.username, Math.max(1,parseInt(b.week_no,10)||1), Math.max(1,parseInt(b.day_no,10)||1), Number(b.progress_total)||0, JSON.stringify(b.matrix||{})]);
-  const text = 'LAPORAN HARIAN FSS TIS\nSite: ' + site.name + '\nTanggal: ' + date +
+  // Teks lengkap format PIC dikirim sekali saat simpan (perintah CEO Armend
+  // 28 Dec 2026: report otomatis terkirim sekali, tanpa klik kedua).
+  const text = cleanStr(b.report_text, 4000) || ('LAPORAN HARIAN FSS TIS\nSite: ' + site.name + '\nTanggal: ' + date +
     '\nPIC: ' + (cleanStr(b.pic_name, 120) || ctx.auth.user.name) +
     '\nAktivitas: ' + cleanStr(b.activity, 500) + '\nManpower: ' + (parseInt(b.manpower, 10) || 0) +
     '\nStatus: ' + (cleanStr(b.status, 40) || 'On Track') +
     (cleanStr(b.obstacle, 500) ? '\nKendala: ' + cleanStr(b.obstacle, 500) : '') +
-    (cleanStr(b.tomorrow_plan, 500) ? '\nRencana besok: ' + cleanStr(b.tomorrow_plan, 500) : '');
-  // Site tanpa alamat grup sendiri: hanya Admin/PM yang jatuh ke grup global.
-  // Operator bersite tidak mengirim ke grup global.
-  const canGlobal = CAN_MANAGE.includes(ctx.auth.user.role);
-  const sent = await sendTelegram(text, site.telegram_chat_id || (canGlobal ? null : ''));
+    (cleanStr(b.tomorrow_plan, 500) ? '\nRencana besok: ' + cleanStr(b.tomorrow_plan, 500) : ''));
+  // Site tanpa alamat grup sendiri jatuh ke grup proyek global, supaya
+  // report PIC semua site sampai ke grup (perintah CEO Armend 28 Dec 2026).
+  const chat = site.telegram_chat_id || await telegramGroupChatId();
+  const sent = await sendTelegram(text, chat || '');
   if (sent) await q('UPDATE daily_reports SET telegram_sent=TRUE WHERE id=$1', [ins.rows[0].id]);
   return { ok: true, id: ins.rows[0].id, telegram_sent: sent,
-    telegram_configured: !!(process.env.TELEGRAM_BOT_TOKEN && (site.telegram_chat_id || (canGlobal && process.env.TELEGRAM_CHAT_ID))) };
+    telegram_configured: !!(process.env.TELEGRAM_BOT_TOKEN && chat) };
 };
 actions.dailyReportUpdate = async (ctx) => {
   requireRole(ctx.auth, CAN_FIELD);
@@ -1302,9 +1322,8 @@ actions.telegramSend = async (ctx) => {
   const site = (await q('SELECT id, telegram_chat_id FROM sites WHERE name=$1', [siteName])).rows[0];
   if (!site) throw new ApiError(400, 'Site tidak ditemukan. Pilih site yang ada dari daftar.');
   assertSiteScope(ctx.auth, site.id);
-  const canGlobal = CAN_MANAGE.includes(user.role);
-  const chat = site.telegram_chat_id || (canGlobal ? null : '');
-  if (!process.env.TELEGRAM_BOT_TOKEN || !(chat || (canGlobal && process.env.TELEGRAM_CHAT_ID))) {
+  const chat = site.telegram_chat_id || await telegramGroupChatId();
+  if (!process.env.TELEGRAM_BOT_TOKEN || !chat) {
     throw new ApiError(400, 'Alamat grup Telegram site ini belum terisi, jadi belum bisa kirim. Minta administrator mengisinya.');
   }
   const sent = await sendTelegram(text, chat);
