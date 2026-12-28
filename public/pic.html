@@ -1707,7 +1707,7 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
             btnTg.disabled = false;
             btnTg.innerHTML = "🔵 Kirim Bot Telegram";
             showToast(res.edited ? "Laporan berhasil diperbarui!" :
-              (res.telegram_configured ? "Laporan tersimpan, Telegram belum terkirim. Klik Kirim Bot Telegram untuk coba lagi." :
+              (res.telegram_configured ? "Laporan tersimpan. Tekan Kirim Bot Telegram untuk mengirim ke grup." :
               "Laporan tersimpan, alamat grup Telegram belum terisi."), res.edited ? "success" : "error");
           }
           document.getElementById('resultBox').scrollIntoView({ behavior: 'smooth' });
@@ -1738,6 +1738,10 @@ Object.defineProperty(window.google.script,'run',{get:function(){return _runner(
 
   function kirimTelegram() {
     if (!teksLaporanGlobal) return;
+    const btnTg0 = document.getElementById('btnTg');
+    if (btnTg0.disabled) return;
+    btnTg0.disabled = true;
+    btnTg0.innerHTML = "Mengirim…";
     const btnTg = document.getElementById("btnTg");
     const ori = btnTg.innerHTML;
     btnTg.disabled = true;
