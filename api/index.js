@@ -1288,10 +1288,10 @@ actions.dailyReportCreate = async (ctx) => {
     (cleanStr(b.tomorrow_plan, 500) ? '\nRencana besok: ' + cleanStr(b.tomorrow_plan, 500) : ''));
   // Site tanpa alamat grup sendiri jatuh ke grup proyek global, supaya
   // report PIC semua site sampai ke grup (perintah CEO Armend 28 Dec 2026).
+  // Keputusan CEO Armend 28 Dec 2026: tombol manual saja. Simpan tidak
+  // mengirim; PIC menekan Kirim Bot Telegram sekali untuk mengirim.
   const chat = site.telegram_chat_id || await telegramGroupChatId();
-  const sent = await sendTelegram(text, chat || '');
-  if (sent) await q('UPDATE daily_reports SET telegram_sent=TRUE WHERE id=$1', [ins.rows[0].id]);
-  return { ok: true, id: ins.rows[0].id, telegram_sent: sent,
+  return { ok: true, id: ins.rows[0].id, telegram_sent: false,
     telegram_configured: !!(process.env.TELEGRAM_BOT_TOKEN && chat) };
 };
 actions.dailyReportUpdate = async (ctx) => {
@@ -1336,6 +1336,8 @@ actions.telegramSend = async (ctx) => {
   }
   const sent = await sendTelegram(text, chat);
   if (!sent) throw new ApiError(502, 'Telegram menolak kiriman, cek alamat grup dan bot sudah jadi anggota grup.');
+  await q(`UPDATE daily_reports SET telegram_sent=TRUE WHERE id=(
+    SELECT id FROM daily_reports WHERE site_id=$1 ORDER BY id DESC LIMIT 1)`, [site.id]);
   return { ok: true };
 };
 actions.dailyReportDelete = async (ctx) => {
