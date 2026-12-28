@@ -376,7 +376,7 @@ input:focus,select:focus,textarea:focus{background:rgba(255,255,255,.95)}
   backdrop-filter:saturate(160%) blur(12px);-webkit-backdrop-filter:saturate(160%) blur(12px)}
  body{background-attachment:scroll}}
 .hero{background:linear-gradient(120deg,#081c33,#0d2f52,#14507e,#1b6a8a,#0d2f52);background-size:220% 220%;animation:shine 9s linear infinite;color:#fff}
-.hero h2{color:#ffffff}.hero .muted{color:#dbeafe}header.top .sub{color:#424245;opacity:1}.donut-svg text{fill:#ffffff}
+.hero h2{color:#ffffff}.hero .muted{color:#dbeafe}header.top .sub{color:#424245;opacity:1}.hero .donut-svg text{fill:#ffffff}.region-donut .donut-svg text{fill:#1d1d1f}
 
 /* ===== POLES AKHIR AUDIT 28 DES 2026 =====
    Latar netral formal, kontras label naik, KPI/header ramping.
@@ -928,7 +928,7 @@ function renderDashboard(){
       '<animate attributeName="stroke-dashoffset" from="'+Ci.toFixed(1)+'" to="'+offI.toFixed(1)+'" dur="1.3s" fill="freeze"/></circle>'+
       '<text x="59" y="58" text-anchor="middle" font-size="16" font-weight="800" fill="#c2410c">'+fmtPct(r.progress)+'</text>'+
       '<text x="59" y="73" text-anchor="middle" font-size="9" fill="#5d6d7a">aktual</text></svg>'+
-      '<div><strong>'+esc(r.region)+'</strong></div><div class="muted">'+r.count+' site</div>'+
+      '<div><strong>'+esc(r.region||'LAINNYA')+'</strong></div><div class="muted">'+r.count+' site</div>'+
       '<div style="font-size:10.5px;line-height:1.35"><span style="color:#2563eb;font-weight:700">P '+fmtPct(planNow)+'</span> '+
       '<span style="color:#ea580c;font-weight:700">A '+fmtPct(r.progress)+'</span> '+
       '<span style="color:'+(dev>=0?'#15803d':'#b91c1c')+';font-weight:700">D '+(dev>=0?'+':'')+fmtPct(dev)+'</span></div></div>';
