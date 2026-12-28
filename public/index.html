@@ -118,7 +118,7 @@ header.top h1{font-size:16px}main{padding:10px}.card{padding:12px}}
 .dropdown>button{border:1px solid var(--line);background:#fff;border-bottom:none;border-radius:10px 10px 0 0;padding:10px 16px;font-weight:600;color:var(--muted)}
 .dropdown>button.active{background:var(--card);color:var(--brand);box-shadow:var(--shadow)}
 .dropdown-menu{display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid var(--line);border-radius:0 10px 10px 10px;box-shadow:0 10px 24px rgba(16,42,54,.16);z-index:50;min-width:210px;padding:6px}
-.dropdown:hover .dropdown-menu,.dropdown:focus-within .dropdown-menu{display:block}
+.dropdown:hover .dropdown-menu,.dropdown:focus-within .dropdown-menu,.dropdown.open .dropdown-menu{display:block}
 .dropdown-menu button{display:block;width:100%;text-align:left;border:none;background:none;padding:9px 12px;border-radius:8px;font-weight:600;color:var(--ink)}
 .dropdown-menu button:hover{background:#eef7f9}
 .subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
@@ -501,7 +501,7 @@ table.matrix th,table.matrix td{border:1px solid #c3ccd8}
  nav.tabs::-webkit-scrollbar{display:none}
  nav.tabs>button,.dropdown{flex:0 0 auto}
  nav.tabs button,.dropdown>button{min-height:44px;white-space:nowrap;padding:10px 14px}
- .dropdown-menu{position:fixed;left:10px;right:10px;min-width:0;z-index:80}
+ .dropdown-menu{position:fixed;left:10px;right:10px;top:118px;min-width:0;z-index:200;background:#fff}
  .dropdown-menu button{min-height:44px;white-space:normal}
  .subtabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
  .subtabs::-webkit-scrollbar{display:none}
@@ -563,6 +563,23 @@ table.matrix th,table.matrix td{border:1px solid #c3ccd8}
  .pin-dot{width:20px;height:20px;font-size:9px;border-width:2px}
  .pin-dot:after{left:22px;top:2px;font-size:9px;padding:0 5px}
  .leaflet-popup-content{max-width:72vw}
+}
+/* HP header ringkas: judul, tombol sebaris, nav geser */
+@media(max-width:640px){
+ header.top{padding:8px 12px;gap:6px;flex-wrap:wrap}
+ header.top>div:first-child{flex:1 1 100%;min-width:0}
+ header.top h1{font-size:17px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ header.top .sub{font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .userbox{flex:1 1 100%;flex-wrap:nowrap;gap:6px;min-width:0}
+ .userbox .btn,.userbox button{flex:1 1 auto;min-width:0;min-height:38px;padding:6px 10px;font-size:13px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .userbox .badge{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ nav.tabs{padding:6px 10px 2px;gap:6px}
+ nav.tabs button,.dropdown>button{min-height:38px;padding:7px 12px;font-size:13px}
+ .dropdown-menu{top:136px}
+}
+@media(max-width:380px){
+ header.top{padding:7px 10px}
+ .userbox .btn,.userbox button{padding:6px 7px;font-size:12.5px}
 }
 @media print{body{background:#fff}.card,.hero,.folder,.doc-group{background:#fff;box-shadow:none;
   backdrop-filter:none;-webkit-backdrop-filter:none}header.top{position:static;background:#fff}}
@@ -731,12 +748,12 @@ function renderShell(content){
   } else {
     h+='<button class="'+act(['dashboard'])+'" onclick="App.go(\'dashboard\')">Dashboard</button>';
     if(role()!=='Lapangan') h+='<button class="'+act(['masterdata'])+'" onclick="App.go(\'masterdata\')">Masterdata</button>';
-    h+='<span class="dropdown"><button class="'+act(['files','berita','buatdoc'])+'">Files Dokumen ▾</button>'+
+    h+='<span class="dropdown"><button class="'+act(['files','berita','buatdoc'])+'" onclick="toggleDrop(this)">Files Dokumen ▾</button>'+
        '<span class="dropdown-menu">'+
        '<button onclick="App.go(\'files\')">File</button>'+
        '<button onclick="App.go(\'berita\')">Berita Acara</button>'+
        '<button onclick="App.go(\'buatdoc\')">Buat File Document</button></span></span>';
-    h+='<span class="dropdown"><button class="'+act(['mon-progres','mon-material','mon-dokumen','laporan'])+'">Monitoring ▾</button>'+
+    h+='<span class="dropdown"><button class="'+act(['mon-progres','mon-material','mon-dokumen','laporan'])+'" onclick="toggleDrop(this)">Monitoring ▾</button>'+
        '<span class="dropdown-menu">'+
        '<button onclick="App.go(\'mon-progres\')">Progres</button>'+
        '<button onclick="App.go(\'mon-material\')">Material</button>'+
@@ -1913,6 +1930,8 @@ function enterApp(){
 }
 function findById(list,id){var found=null;(list||[]).forEach(function(x){if(String(x.id)===String(id))found=x;});return found;}
 
+function toggleDrop(btn){var d=btn.parentElement;var was=d.classList.contains('open');document.querySelectorAll('.dropdown.open').forEach(function(x){x.classList.remove('open')});if(!was)d.classList.add('open');}
+document.addEventListener('click',function(ev){if(!ev.target.closest('.dropdown'))document.querySelectorAll('.dropdown.open').forEach(function(x){x.classList.remove('open')});});
 var App={
   go:function(view){
     if(view==='monitoring')view='mon-progres';
