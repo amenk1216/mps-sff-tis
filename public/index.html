@@ -546,6 +546,24 @@ table.matrix th,table.matrix td{border:1px solid #c3ccd8}
  header.top h1{font-size:16px}
  .userbox .btn,.userbox button{flex:1 1 30%;padding:10px 8px;font-size:13px}
 }
+
+/* HP video CEO: KPI ringkas, pin kecil, tooltip aman, select terbaca */
+@media(max-width:820px){
+ .grid.kpi{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+ .kpi{min-width:0;padding:14px 12px}
+ .kpi .num{font-size:27px;line-height:1.15;overflow-wrap:break-word}
+ .kpi .lbl{font-size:11.5px;line-height:1.35}
+ .kpi .muted{font-size:12px;line-height:1.35}
+ select{color:#1d1d1f!important;background-color:#ffffff!important;color-scheme:light;-webkit-text-fill-color:#1d1d1f}
+ select option{color:#1d1d1f;background:#ffffff}
+ #map-zoom-site{color:#1d1d1f!important;background:#ffffff!important;border:1px solid #c7c7cc;min-width:0;flex:1 1 180px}
+}
+@media(max-width:640px){
+ #chart-tip{display:none!important;opacity:0!important}
+ .pin-dot{width:20px;height:20px;font-size:9px;border-width:2px}
+ .pin-dot:after{left:22px;top:2px;font-size:9px;padding:0 5px}
+ .leaflet-popup-content{max-width:72vw}
+}
 @media print{body{background:#fff}.card,.hero,.folder,.doc-group{background:#fff;box-shadow:none;
   backdrop-filter:none;-webkit-backdrop-filter:none}header.top{position:static;background:#fff}}
 </style>
@@ -732,7 +750,7 @@ function renderShell(content){
   document.querySelectorAll('[data-tip]').forEach(function(el){
     el.addEventListener('mousemove',function(ev){
       if(!tip)return; tip.textContent=el.getAttribute('data-tip');
-      tip.style.left=Math.min(ev.clientX+16,window.innerWidth-256)+'px';
+      if(window.innerWidth<=640){tip.style.opacity='0';return;} tip.style.left=Math.max(8,Math.min(ev.clientX+16,window.innerWidth-256))+'px';
       tip.style.top=Math.min(ev.clientY+16,window.innerHeight-90)+'px';tip.style.opacity='1';
     });
     el.addEventListener('mouseleave',function(){if(tip)tip.style.opacity='0';});
@@ -920,7 +938,7 @@ function initLeafletMap(sites){
         if((lat==null||lng==null)&&STO_COORD[s.name]){lat=STO_COORD[s.name][0];lng=STO_COORD[s.name][1];}
         if(lat==null||lng==null)return;
         var col=s.weighted>=75?'#16a34a':s.weighted>=50?'#0e7490':s.weighted>=25?'#d97706':'#dc2626';
-        var icon=L.divIcon({className:'pin-div',html:'<div class="pin-dot" data-pct="'+Math.round(s.weighted)+'%" style="background:'+col+'">'+s.sort+'</div>',iconSize:[30,30],iconAnchor:[15,15]});
+        var pinSize=window.innerWidth<=640?20:30;var icon=L.divIcon({className:'pin-div',html:'<div class="pin-dot" data-pct="'+Math.round(s.weighted)+'%" style="background:'+col+'">'+s.sort+'</div>',iconSize:[pinSize,pinSize],iconAnchor:[pinSize/2,pinSize/2]});
         L.marker([lat,lng],{icon:icon}).addTo(map).on('click',function(){map.flyTo([lat,lng],13,{duration:1.2});})
           .bindPopup('<strong>'+s.sort+'. '+esc(s.name)+'</strong><br>'+esc(s.region)+' · TREG '+esc(s.treg)+
             '<br>Progres <strong>'+fmtPct(s.weighted)+'</strong><br>'+esc(s.team_name||'Tim belum ditentukan'));
