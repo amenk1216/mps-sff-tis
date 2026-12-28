@@ -1168,9 +1168,14 @@ async function sendTelegram(text, chatOverride) {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 8000);
+    // Teks report memakai *tebal* gaya WhatsApp; Telegram perlu parse_mode.
+    // Ubah ke HTML Telegram supaya bintang jadi tebal beneran, bukan literal.
+    const html = String(text)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/\*([^\n*]+)\*/g, '<b>$1</b>');
     const r = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
-      body: JSON.stringify({ chat_id: chat, text }) });
+      body: JSON.stringify({ chat_id: chat, text: html, parse_mode: 'HTML' }) });
     clearTimeout(timer);
     return r.ok;
   } catch (e) { return false; }
