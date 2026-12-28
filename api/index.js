@@ -1326,6 +1326,14 @@ actions.telegramSend = async (ctx) => {
   if (!process.env.TELEGRAM_BOT_TOKEN || !chat) {
     throw new ApiError(400, 'Alamat grup Telegram site ini belum terisi, jadi belum bisa kirim. Minta administrator mengisinya.');
   }
+  // Anti-dobel di server: laporan site ini yang baru saja tersimpan dan
+  // sudah otomatis terkirim tidak dikirim kedua kali lewat tombol manual.
+  const recent = await q(`SELECT activity FROM daily_reports
+    WHERE site_id=$1 AND telegram_sent=TRUE AND created_at > now() - interval '15 minutes'
+    ORDER BY id DESC LIMIT 1`, [site.id]);
+  if (recent.rows.length && recent.rows[0].activity && text.includes(recent.rows[0].activity)) {
+    return { ok: true, deduped: true };
+  }
   const sent = await sendTelegram(text, chat);
   if (!sent) throw new ApiError(502, 'Telegram menolak kiriman, cek alamat grup dan bot sudah jadi anggota grup.');
   return { ok: true };
@@ -2114,8 +2122,8 @@ async function deliverPrayer(label, due, chat, dateStr, senders) {
   for (const d of due) {
     const log = await q(`INSERT INTO prayer_reminder_log (log_date,prayer,city)
       VALUES ($1,$2,$3) ON CONFLICT (log_date,prayer,city) DO NOTHING RETURNING id`,
-      [dateStr, label, d.city]);
-    if (log.rows.length) { claimed.push(d.city); lines.push(d.line); }
+      [dateStr, label, d.logCity || d.city]);
+    if (log.rows.length) { claimed.push(d.logCity || d.city); lines.push(d.line); }
   }
   if (!claimed.length) return { sent: false, cities: [] };
   const text = prayerMessage(label, lines, dateStr);
@@ -2127,6 +2135,23 @@ async function deliverPrayer(label, due, chat, dateStr, senders) {
     return { sent: false, cities: claimed, failed: true };
   }
   return { sent: true, cities: claimed };
+}
+
+/* Kota jadwal shalat per site: nama site yang tidak memuat nama kota
+   dipetakan eksplisit; sisanya dicocokkan dari nama site. */
+const SITE_PRAYER_CITY = {
+  'STO KOTA':'Jakarta','STO KEBAYORAN':'Jakarta','STO JATINEGARA':'Jakarta',
+  'STO MANGGA BESAR':'Jakarta','STO CEMPAKA PUTIH':'Jakarta',
+  'STO CICADAS':'Bandung','STO LEMBONG':'Bandung','STO CIKUPA':'Tangerang',
+  'STO GOMBEL':'Semarang','STO SEI KAKAP':'Pontianak','STO PANIKI':'Makassar',
+  'STO MANADO B':'Manado','STO PALU 1':'Palu','STO SOLO GLADAK':'Solo',
+  'STO JEMBER COKRO':'Jember','STO BUKIT TINGGI':'Bukittinggi',
+};
+function sitePrayerCity(siteName) {
+  const name = String(siteName || '').toUpperCase();
+  if (SITE_PRAYER_CITY[name]) return SITE_PRAYER_CITY[name];
+  const hit = PRAYER_CITIES.find(([city]) => name.includes(city.toUpperCase()));
+  return hit ? hit[0] : null;
 }
 actions.prayerTick = async (ctx) => {
   if (!secretOk(ctx.body.secret)) throw new ApiError(403, 'Secret penjadwal salah.');
@@ -2161,6 +2186,19 @@ actions.prayerTick = async (ctx) => {
     if (due.length) {
       const r = await deliverPrayer(label, due, chat, dateStr);
       if (r.sent) { sentMessages++; sentPrayers.push(label); }
+    }
+    // Alert azan juga masuk grup khusus site yang alamat grupnya diisi
+    // (perintah CEO Armend 28 Dec 2026, grup STO Yogyakarta).
+    const siteChats = await q(`SELECT id,name,telegram_chat_id FROM sites
+      WHERE telegram_chat_id IS NOT NULL AND telegram_chat_id <> ''`);
+    for (const site of siteChats.rows) {
+      const city = sitePrayerCity(site.name);
+      const d = due.find((x) => x.city === city);
+      if (!d) continue;
+      const r = await deliverPrayer(label,
+        [{ city, logCity: city + '@site' + site.id, line: site.name + ' ' + d.line.split(' ').slice(1).join(' ') }],
+        String(site.telegram_chat_id), dateStr);
+      if (r.sent) { sentMessages++; if (!sentPrayers.includes(label)) sentPrayers.push(label); }
     }
   }
   return { ok: true, date: dateStr, sent_messages: sentMessages, prayers: sentPrayers };
