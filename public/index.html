@@ -377,6 +377,56 @@ input:focus,select:focus,textarea:focus{background:rgba(255,255,255,.95)}
  body{background-attachment:scroll}}
 .hero{background:linear-gradient(120deg,#081c33,#0d2f52,#14507e,#1b6a8a,#0d2f52);background-size:220% 220%;animation:shine 9s linear infinite;color:#fff}
 .hero h2{color:#ffffff}.hero .muted{color:#dbeafe}header.top .sub{color:#424245;opacity:1}.donut-svg text{fill:#ffffff}
+
+/* ===== POLES AKHIR AUDIT 28 DES 2026 =====
+   Latar netral formal, kontras label naik, KPI/header ramping.
+   Hero navy elegan beranimasi gradien dipertahankan. */
+:root{--muted:#4f4f55}
+body{background:
+ radial-gradient(900px 520px at 88% -10%,rgba(0,102,204,.07),transparent 60%),
+ radial-gradient(760px 480px at -12% 16%,rgba(0,102,204,.04),transparent 58%),
+ linear-gradient(170deg,#fbfbfd 0%,#f5f5f7 52%,#eef0f4 100%);
+ background-attachment:fixed}
+label,.muted{color:#4f4f55}
+.muted{font-weight:500}
+th,table.matrix th.sticky-col{color:#3a3a3c}
+input::placeholder,textarea::placeholder{color:#636368}
+footer{color:#5f5f64}
+.leaflet-control-attribution{color:#4f4f55!important}
+svg text[fill="#5d6d7a"]{fill:#3f3f44;font-weight:700}
+svg text[fill="#d97706"]{fill:#8a4b00}
+svg text[fill="#0b5563"]{fill:#084c5c}
+.region-donut svg text[fill="#5d6d7a"]{fill:#3f3f44;font-weight:700}
+circle[stroke="#fde68a"]{stroke:#eab308}
+circle[stroke="#e5edf1"]{stroke:#cfd8e3}
+.bar.amber>i{background:linear-gradient(90deg,#b45309,#d97706)}
+.btn.danger{background:linear-gradient(165deg,rgba(255,230,230,.96),rgba(253,213,213,.9));color:#b00020;border:1px solid rgba(176,0,32,.28);font-weight:700}
+.btn.danger:hover{background:#fbd5d5;color:#8f001a}
+.cell-na{color:#4f4f55}.matrix td.empty{color:#5f5f64}
+header.top{padding:10px 22px}
+header.top h1{font-size:19px}
+header.top .sub{font-size:12.5px;color:#3a3a3c}
+nav.tabs{padding:12px 14px 0}
+nav.tabs button,.dropdown>button{padding:7px 16px;font-size:13.5px}
+.subtabs{margin-bottom:12px}
+.subtabs button{padding:6px 14px;font-size:13.5px}
+header.top .userbox .btn:last-child{background:linear-gradient(165deg,rgba(255,240,240,.9),rgba(253,226,226,.75));color:#b42318;border:1px solid rgba(180,35,24,.22)}
+header.top .userbox .btn:last-child:hover{background:#fde3e3;color:#8f1d1d}
+main{padding:16px}
+.card{padding:20px;margin-bottom:14px}
+.grid.kpi{gap:12px}
+.kpi{padding:18px 20px}
+.kpi::before{height:5px;background:linear-gradient(90deg,transparent,#0066cc,transparent)}
+.kpi.c2::before{background:linear-gradient(90deg,transparent,#1c7a38,transparent)}
+.kpi.c3::before{background:linear-gradient(90deg,transparent,#b45309,transparent)}
+.kpi.c4::before{background:linear-gradient(90deg,transparent,#b42318,transparent)}
+.kpi .lbl{color:#3a3a3c;font-weight:700}
+.kpi .num{font-size:36px;margin-top:2px}
+.kpi .muted{margin-top:4px}
+.table-wrap,.matrix-wrap{background:rgba(255,255,255,.92)}
+.doc-group,.folder{background:linear-gradient(165deg,rgba(255,255,255,.86),rgba(255,255,255,.68))}
+@media(max-width:640px){header.top{padding:10px 14px}nav.tabs{padding:10px 10px 0}
+ nav.tabs button,.dropdown>button{padding:7px 13px}.card{padding:16px}.kpi{padding:16px}.kpi .num{font-size:30px}}
 @media print{body{background:#fff}.card,.hero,.folder,.doc-group{background:#fff;box-shadow:none;
   backdrop-filter:none;-webkit-backdrop-filter:none}header.top{position:static;background:#fff}}
 </style>
